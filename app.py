@@ -59,7 +59,8 @@ def analyze_ingredients():
             'status': 'processing',
             'progress': 0,
             'messages': [],
-            'result': None
+            'result': None,
+            'ingredients_text': ingredients_text
         }
         
         # Return request ID for SSE tracking
@@ -99,36 +100,69 @@ def stream_analysis(request_id):
                 import time
                 time.sleep(0.5)
             
-            # Generate mock analysis result
-            mock_result = {
-                'overall_safety': 'MODERATE',
-                'risk_score': 6.5,
-                'ingredients_analyzed': [
-                    {
-                        'name': 'Water (Aqua)',
-                        'safety_rating': 9,
-                        'concerns': [],
-                        'benefits': ['Hydrating', 'Universal solvent']
-                    },
-                    {
-                        'name': 'Sodium Lauryl Sulfate',
-                        'safety_rating': 4,
-                        'concerns': ['Can cause skin irritation', 'May strip natural oils'],
-                        'benefits': ['Effective cleansing agent']
-                    }
-                ],
-                'recommendations': [
-                    'Consider patch testing before full use',
-                    'Suitable for normal to oily skin types',
-                    'Avoid use if you have sensitive skin'
-                ],
-                'analysis_timestamp': datetime.now().isoformat()
-            }
+            # Get the actual ingredients from cache
+            ingredients_text = analysis_cache[request_id].get('ingredients_text', '')
             
-            cache['result'] = mock_result
+            # Use OpenAI to analyze the ingredients
+            try:
+                from openai import OpenAI
+                
+                openai_client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
+                
+                prompt = f"""Analyze the following skincare ingredients for safety and provide a detailed assessment:
+
+Ingredients: {ingredients_text}
+
+Provide a comprehensive analysis in JSON format with:
+1. overall_safety: "SAFE", "MODERATE", or "CAUTION"
+2. risk_score: number from 1-10 (1=very safe, 10=high risk)
+3. ingredients_analyzed: array of objects with name, safety_rating (1-10), concerns array, benefits array
+4. recommendations: array of safety recommendations
+5. analysis_timestamp: current timestamp
+
+Focus on evidence-based safety information for skincare products."""
+
+                response = openai_client.chat.completions.create(
+                    model="gpt-4o",  # the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
+                    messages=[
+                        {"role": "system", "content": "You are a skincare ingredient safety expert. Provide accurate, evidence-based analysis in valid JSON format."},
+                        {"role": "user", "content": prompt}
+                    ],
+                    response_format={"type": "json_object"},
+                    temperature=0.1
+                )
+                
+                import json as json_module
+                ai_result = json_module.loads(response.choices[0].message.content)
+                ai_result['analysis_timestamp'] = datetime.now().isoformat()
+                
+            except Exception as e:
+                logger.error(f"OpenAI analysis failed: {e}")
+                # Fallback to basic analysis
+                ai_result = {
+                    'overall_safety': 'MODERATE',
+                    'risk_score': 5.0,
+                    'ingredients_analyzed': [
+                        {
+                            'name': ingredient.strip(),
+                            'safety_rating': 7,
+                            'concerns': ['Requires further research'],
+                            'benefits': ['Common cosmetic ingredient']
+                        }
+                        for ingredient in ingredients_text.split(',')[:5]  # Limit to first 5
+                    ],
+                    'recommendations': [
+                        'Patch test recommended before use',
+                        'Consult dermatologist if you have sensitive skin'
+                    ],
+                    'analysis_timestamp': datetime.now().isoformat(),
+                    'note': 'Analysis generated with limited data due to API unavailability'
+                }
+            
+            cache['result'] = ai_result
             cache['status'] = 'completed'
             
-            yield f"data: {json.dumps({'result': mock_result, 'status': 'completed'})}\n\n"
+            yield f"data: {json.dumps({'result': ai_result, 'status': 'completed'})}\n\n"
             
         except Exception as e:
             logger.error(f"Error in stream_analysis: {e}")
