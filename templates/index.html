@@ -563,7 +563,12 @@
 
     // Camera functionality
     let cameraStream = null;
-    const cameraModal = new bootstrap.Modal(document.getElementById('cameraModal'));
+    let cameraModal = null;
+    
+    // Initialize modal after DOM is ready
+    document.addEventListener('DOMContentLoaded', function() {
+      cameraModal = new bootstrap.Modal(document.getElementById('cameraModal'));
+    });
 
     // Process image file with OCR
     async function processImageFile(file) {
@@ -625,7 +630,16 @@
         });
         
         video.srcObject = cameraStream;
-        cameraModal.show();
+        
+        // Show modal (with fallback)
+        if (cameraModal) {
+          cameraModal.show();
+        } else {
+          // Fallback: show modal manually
+          document.getElementById('cameraModal').style.display = 'block';
+          document.getElementById('cameraModal').classList.add('show');
+          document.body.classList.add('modal-open');
+        }
         
       } catch (error) {
         const errorDiv = document.getElementById('cameraError');
@@ -659,7 +673,14 @@
           
           // Close camera and modal
           stopCamera();
-          cameraModal.hide();
+          if (cameraModal) {
+            cameraModal.hide();
+          } else {
+            // Fallback: hide modal manually
+            document.getElementById('cameraModal').style.display = 'none';
+            document.getElementById('cameraModal').classList.remove('show');
+            document.body.classList.remove('modal-open');
+          }
           
         } catch (error) {
           console.error('Image capture error:', error);
@@ -670,6 +691,29 @@
     // Stop camera when modal is closed
     document.getElementById('cameraModal').addEventListener('hidden.bs.modal', function () {
       stopCamera();
+    });
+    
+    // Fallback modal close handlers
+    document.querySelector('#cameraModal .btn-close').addEventListener('click', function() {
+      stopCamera();
+      if (cameraModal) {
+        cameraModal.hide();
+      } else {
+        document.getElementById('cameraModal').style.display = 'none';
+        document.getElementById('cameraModal').classList.remove('show');
+        document.body.classList.remove('modal-open');
+      }
+    });
+    
+    document.querySelector('#cameraModal [data-bs-dismiss="modal"]').addEventListener('click', function() {
+      stopCamera();
+      if (cameraModal) {
+        cameraModal.hide();
+      } else {
+        document.getElementById('cameraModal').style.display = 'none';
+        document.getElementById('cameraModal').classList.remove('show');
+        document.body.classList.remove('modal-open');
+      }
     });
 
     // File browse button
@@ -723,5 +767,8 @@
       }
     });
   </script>
+  
+  <!-- Bootstrap JavaScript -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
