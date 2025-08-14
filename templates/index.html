@@ -278,7 +278,38 @@
               </div>
               <input type="file" id="fileUpload" class="d-none" accept=".png,.jpg,.jpeg,.pdf" />
             </div>
+            <div class="d-flex gap-2 mt-3">
+              <button type="button" class="btn btn-outline-primary btn-sm" id="cameraBtn">
+                <i class="bi bi-camera me-1"></i>Take Photo
+              </button>
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="fileBrowseBtn">
+                <i class="bi bi-folder2-open me-1"></i>Browse Files
+              </button>
+            </div>
             <div id="fileInfo" class="mt-2 text-muted small"></div>
+          </div>
+
+          <!-- Camera Modal -->
+          <div class="modal fade" id="cameraModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-lg">
+              <div class="modal-content bg-dark">
+                <div class="modal-header border-secondary">
+                  <h5 class="modal-title">Take Photo of Product Label</h5>
+                  <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center">
+                  <video id="camera" width="100%" height="400" autoplay muted style="border-radius: 8px; background: #000;"></video>
+                  <canvas id="canvas" style="display: none;"></canvas>
+                  <div id="cameraError" class="alert alert-danger mt-3" style="display: none;"></div>
+                </div>
+                <div class="modal-footer border-secondary">
+                  <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                  <button type="button" class="btn btn-primary" id="captureBtn">
+                    <i class="bi bi-camera me-1"></i>Capture
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div class="mb-4">
@@ -530,12 +561,124 @@
       }
     }
 
+    // Camera functionality
+    let cameraStream = null;
+    const cameraModal = new bootstrap.Modal(document.getElementById('cameraModal'));
+
+    // Process image file with OCR
+    async function processImageFile(file) {
+      const fileInfo = document.getElementById("fileInfo");
+      
+      try {
+        fileInfo.innerHTML = '<i class="bi bi-hourglass-split text-warning me-1"></i> Processing image with OCR...';
+        
+        const formData = new FormData();
+        formData.append('file', file);
+        
+        const response = await fetch('/upload', {
+          method: 'POST',
+          body: formData
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok && result.text) {
+          document.getElementById("ingredients").value = result.text;
+          fileInfo.innerHTML = `<i class="bi bi-check-circle text-success me-1"></i> Text extracted successfully`;
+          document.getElementById("trace").textContent = `🔍 OCR extracted: ${result.text.substring(0, 100)}...`;
+        } else {
+          throw new Error(result.error || 'OCR processing failed');
+        }
+        
+      } catch (error) {
+        fileInfo.innerHTML = `<i class="bi bi-exclamation-triangle text-danger me-1"></i> OCR failed: ${error.message}`;
+        console.error('OCR processing error:', error);
+      }
+    }
+
+    function stopCamera() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+      }
+    }
+
     // Event listeners
     document.getElementById("analyzeBtn").addEventListener("click", analyze);
     document.getElementById("clearBtn").addEventListener("click", clearAll);
 
+    // Camera button
+    document.getElementById("cameraBtn").addEventListener("click", async function() {
+      try {
+        const video = document.getElementById('camera');
+        const errorDiv = document.getElementById('cameraError');
+        
+        errorDiv.style.display = 'none';
+        
+        // Request camera access
+        cameraStream = await navigator.mediaDevices.getUserMedia({ 
+          video: { 
+            facingMode: 'environment', // Use back camera if available
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          } 
+        });
+        
+        video.srcObject = cameraStream;
+        cameraModal.show();
+        
+      } catch (error) {
+        const errorDiv = document.getElementById('cameraError');
+        errorDiv.textContent = 'Camera access denied or not available. Please use file upload instead.';
+        errorDiv.style.display = 'block';
+        console.error('Camera access error:', error);
+      }
+    });
+
+    // Capture button
+    document.getElementById("captureBtn").addEventListener("click", function() {
+      const video = document.getElementById('camera');
+      const canvas = document.getElementById('canvas');
+      const ctx = canvas.getContext('2d');
+      
+      // Set canvas size to match video
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      
+      // Draw the video frame to canvas
+      ctx.drawImage(video, 0, 0);
+      
+      // Convert to blob and process
+      canvas.toBlob(async function(blob) {
+        try {
+          // Create a file from the blob
+          const file = new File([blob], 'camera-capture.jpg', { type: 'image/jpeg' });
+          
+          // Process the captured image with OCR
+          await processImageFile(file);
+          
+          // Close camera and modal
+          stopCamera();
+          cameraModal.hide();
+          
+        } catch (error) {
+          console.error('Image capture error:', error);
+        }
+      }, 'image/jpeg', 0.8);
+    });
+
+    // Stop camera when modal is closed
+    document.getElementById('cameraModal').addEventListener('hidden.bs.modal', function () {
+      stopCamera();
+    });
+
+    // File browse button
+    document.getElementById("fileBrowseBtn").addEventListener("click", function() {
+      document.getElementById("fileUpload").click();
+    });
+
     // File upload preview
-    document.getElementById("fileUpload").addEventListener("change", function(e) {
+    document.getElementById("fileUpload").addEventListener("change", async function(e) {
       const file = e.target.files[0];
       const fileInfo = document.getElementById("fileInfo");
       
@@ -543,6 +686,11 @@
         const size = (file.size / 1024 / 1024).toFixed(2);
         fileInfo.innerHTML = `<i class="bi bi-file-earmark-check text-success me-1"></i> ${file.name} (${size} MB)`;
         document.getElementById("trace").textContent = `📎 File selected: ${file.name} (${file.type})`;
+        
+        // If it's an image, automatically process with OCR
+        if (file.type.startsWith('image/')) {
+          await processImageFile(file);
+        }
       } else {
         fileInfo.textContent = "";
       }
