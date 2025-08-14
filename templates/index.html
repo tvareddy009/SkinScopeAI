@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SkinScope AI - Intelligent Ingredient Analysis</title>
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Feather Icons -->
+    <link href="https://unpkg.com/feather-icons@4.29.0/dist/feather.css" rel="stylesheet">
+    <!-- Custom CSS -->
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body class="bg-dark text-light">
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand d-flex align-items-center" href="/">
+                <i data-feather="shield" class="me-2"></i>
+                SkinScope AI
+            </a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="#how-it-works">How It Works</a>
+                <a class="nav-link" href="#research">Research</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="container mt-4">
+        <!-- Header -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="text-center">
+                    <h1 class="display-4 fw-bold text-primary">Intelligent Skincare Analysis</h1>
+                    <p class="lead text-muted">AI-powered ingredient safety analysis with scientific evidence</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Analysis Interface -->
+        <div class="row">
+            <div class="col-lg-6">
+                <!-- Input Section -->
+                <div class="card bg-secondary border-0 shadow">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0">
+                            <i data-feather="search" class="me-2"></i>
+                            Ingredient Analysis
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <!-- Image Upload -->
+                        <div class="mb-4">
+                            <label class="form-label">
+                                <i data-feather="camera" class="me-2"></i>
+                                Upload Product Image (OCR)
+                            </label>
+                            <input type="file" class="form-control bg-dark text-light border-secondary" 
+                                   id="imageUpload" accept="image/*">
+                            <div class="form-text text-muted">
+                                Upload a photo of ingredient list for automatic text extraction
+                            </div>
+                        </div>
+
+                        <!-- Text Input -->
+                        <div class="mb-4">
+                            <label for="ingredientText" class="form-label">
+                                <i data-feather="edit" class="me-2"></i>
+                                Ingredient List
+                            </label>
+                            <textarea class="form-control bg-dark text-light border-secondary" 
+                                      id="ingredientText" 
+                                      rows="6" 
+                                      placeholder="Enter or paste ingredient list here...
+
+Example: Water, Glycerin, Niacinamide, Hyaluronic Acid, Retinol, Fragrance"></textarea>
+                        </div>
+
+                        <!-- Analysis Options -->
+                        <div class="mb-4">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="agenticMode">
+                                <label class="form-check-label" for="agenticMode">
+                                    <i data-feather="cpu" class="me-2"></i>
+                                    Enhanced Agentic Analysis
+                                    <small class="text-muted d-block">
+                                        Multi-iteration AI workflow for more comprehensive analysis
+                                    </small>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="d-grid gap-2">
+                            <button type="button" class="btn btn-primary btn-lg" id="analyzeBtn">
+                                <i data-feather="play" class="me-2"></i>
+                                <span id="analyzeText">Analyze Ingredients</span>
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" id="clearBtn">
+                                <i data-feather="x" class="me-2"></i>
+                                Clear
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Research Paper Upload -->
+                <div class="card bg-secondary border-0 shadow mt-4">
+                    <div class="card-header bg-info text-white">
+                        <h6 class="mb-0">
+                            <i data-feather="book" class="me-2"></i>
+                            Research Database
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label class="form-label">Upload Research Paper (PDF)</label>
+                            <input type="file" class="form-control bg-dark text-light border-secondary" 
+                                   id="pdfUpload" accept=".pdf">
+                        </div>
+                        <button type="button" class="btn btn-info btn-sm" id="uploadPdfBtn">
+                            <i data-feather="upload" class="me-1"></i>
+                            Upload PDF
+                        </button>
+                        <button type="button" class="btn btn-outline-info btn-sm" id="reindexBtn">
+                            <i data-feather="refresh-cw" class="me-1"></i>
+                            Rebuild Index
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <!-- Results Section -->
+                <div class="card bg-secondary border-0 shadow">
+                    <div class="card-header bg-success text-white">
+                        <h5 class="mb-0">
+                            <i data-feather="check-circle" class="me-2"></i>
+                            Analysis Results
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <!-- Status Display -->
+                        <div id="statusDisplay" class="alert alert-info d-none">
+                            <div class="d-flex align-items-center">
+                                <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                                <span id="statusText">Ready to analyze...</span>
+                            </div>
+                        </div>
+
+                        <!-- Agentic Progress -->
+                        <div id="agenticProgress" class="d-none mb-4">
+                            <div class="card bg-dark border-primary">
+                                <div class="card-header bg-primary text-white py-2">
+                                    <small class="fw-bold">Agentic Analysis Progress</small>
+                                </div>
+                                <div class="card-body py-2">
+                                    <div id="iterationInfo" class="small text-muted mb-2">
+                                        Iteration 1 of 3
+                                    </div>
+                                    <div class="progress mb-2" style="height: 8px;">
+                                        <div id="progressBar" class="progress-bar bg-primary" 
+                                             style="width: 0%"></div>
+                                    </div>
+                                    <div id="currentStep" class="small">
+                                        Starting analysis...
+                                    </div>
+                                    <div id="scoreDisplay" class="small text-success mt-1 d-none">
+                                        Quality Score: <span id="currentScore">0.0</span>/1.0
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Results Container -->
+                        <div id="resultsContainer" class="d-none">
+                            <!-- Overall Assessment -->
+                            <div class="alert" id="overallAssessment">
+                                <div class="d-flex align-items-center">
+                                    <i id="safetyIcon" data-feather="shield" class="me-2"></i>
+                                    <div>
+                                        <strong id="safetyRating">SAFE</strong>
+                                        <div class="small" id="overallText">Analysis will appear here</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Ingredients Analysis -->
+                            <div class="accordion" id="ingredientsAccordion">
+                                <!-- Dynamic ingredient cards will be inserted here -->
+                            </div>
+
+                            <!-- Recommendations -->
+                            <div class="card bg-dark border-info mt-3" id="recommendationsCard" style="display: none;">
+                                <div class="card-header bg-info text-white">
+                                    <h6 class="mb-0">
+                                        <i data-feather="user" class="me-2"></i>
+                                        Recommendations
+                                    </h6>
+                                </div>
+                                <div class="card-body" id="recommendationsBody">
+                                    <!-- Recommendations content -->
+                                </div>
+                            </div>
+
+                            <!-- Citations -->
+                            <div class="card bg-dark border-warning mt-3" id="citationsCard" style="display: none;">
+                                <div class="card-header bg-warning text-dark">
+                                    <h6 class="mb-0">
+                                        <i data-feather="book-open" class="me-2"></i>
+                                        Scientific Evidence
+                                    </h6>
+                                </div>
+                                <div class="card-body" id="citationsBody">
+                                    <!-- Citations content -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Placeholder -->
+                        <div id="placeholder" class="text-center text-muted py-5">
+                            <i data-feather="search" style="width: 48px; height: 48px;" class="mb-3"></i>
+                            <p>Upload an image or enter ingredients to start analysis</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- How It Works Section -->
+        <div class="row mt-5" id="how-it-works">
+            <div class="col-12">
+                <h2 class="text-center mb-4">How SkinScope AI Works</h2>
+                <div class="row">
+                    <div class="col-md-3 text-center mb-4">
+                        <div class="card bg-secondary border-0 h-100">
+                            <div class="card-body">
+                                <i data-feather="camera" class="text-primary mb-3" style="width: 48px; height: 48px;"></i>
+                                <h5>1. OCR Processing</h5>
+                                <p class="text-muted">Advanced OCR extracts ingredient lists from product images</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 text-center mb-4">
+                        <div class="card bg-secondary border-0 h-100">
+                            <div class="card-body">
+                                <i data-feather="search" class="text-primary mb-3" style="width: 48px; height: 48px;"></i>
+                                <h5>2. Evidence Retrieval</h5>
+                                <p class="text-muted">Hybrid search finds relevant scientific research</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 text-center mb-4">
+                        <div class="card bg-secondary border-0 h-100">
+                            <div class="card-body">
+                                <i data-feather="cpu" class="text-primary mb-3" style="width: 48px; height: 48px;"></i>
+                                <h5>3. AI Analysis</h5>
+                                <p class="text-muted">GPT-4o analyzes ingredients with scientific evidence</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 text-center mb-4">
+                        <div class="card bg-secondary border-0 h-100">
+                            <div class="card-body">
+                                <i data-feather="check-circle" class="text-primary mb-3" style="width: 48px; height: 48px;"></i>
+                                <h5>4. Quality Review</h5>
+                                <p class="text-muted">Agentic workflow ensures comprehensive analysis</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div class="toast-container position-fixed bottom-0 end-0 p-3">
+        <div id="notificationToast" class="toast" role="alert">
+            <div class="toast-header bg-primary text-white">
+                <i data-feather="bell" class="me-2"></i>
+                <strong class="me-auto">SkinScope AI</strong>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast"></button>
+            </div>
+            <div class="toast-body" id="toastBody">
+                Notification message
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://unpkg.com/feather-icons@4.29.0/dist/feather.min.js"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    
+    <script>
+        // Initialize Feather Icons
+        feather.replace();
+    </script>
+</body>
+</html>

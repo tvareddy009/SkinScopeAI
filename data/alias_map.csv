@@ -1,0 +1,195 @@
+common_name,inci_name,tags
+water,Aqua,solvent
+glycerin,Glycerin,humectant
+glycerine,Glycerin,humectant
+hyaluronic acid,Sodium Hyaluronate,humectant
+sodium hyaluronate,Sodium Hyaluronate,humectant
+vitamin e,Tocopherol,antioxidant
+tocopherol,Tocopherol,antioxidant
+vitamin c,Ascorbic Acid,antioxidant
+l-ascorbic acid,Ascorbic Acid,antioxidant
+ascorbic acid,Ascorbic Acid,antioxidant
+vitamin a,Retinol,anti_aging
+retinol,Retinol,anti_aging,photosensitizing
+tretinoin,Tretinoin,anti_aging,photosensitizing
+retin-a,Tretinoin,anti_aging,photosensitizing
+niacinamide,Niacinamide,anti_aging
+nicotinamide,Niacinamide,anti_aging
+vitamin b3,Niacinamide,anti_aging
+salicylic acid,Salicylic Acid,exfoliant,photosensitizing
+bha,Salicylic Acid,exfoliant,photosensitizing
+beta hydroxy acid,Salicylic Acid,exfoliant,photosensitizing
+glycolic acid,Glycolic Acid,exfoliant,photosensitizing
+aha,Glycolic Acid,exfoliant,photosensitizing
+alpha hydroxy acid,Glycolic Acid,exfoliant,photosensitizing
+lactic acid,Lactic Acid,exfoliant,photosensitizing
+mandelic acid,Mandelic Acid,exfoliant,photosensitizing
+citric acid,Citric Acid,ph_adjuster
+benzoyl peroxide,Benzoyl Peroxide,anti_acne,potential_irritant
+bp,Benzoyl Peroxide,anti_acne,potential_irritant
+fragrance,Parfum,fragrance,potential_allergen
+parfum,Parfum,fragrance,potential_allergen
+essential oil,Essential Oil,fragrance,potential_allergen
+shea butter,Butyrospermum Parkii,emollient
+cocoa butter,Theobroma Cacao Seed Butter,emollient
+coconut oil,Cocos Nucifera Oil,emollient
+jojoba oil,Simmondsia Chinensis Seed Oil,emollient
+argan oil,Argania Spinosa Kernel Oil,emollient
+rosehip oil,Rosa Canina Fruit Oil,emollient
+squalane,Squalane,emollient
+squalene,Squalane,emollient
+ceramides,Ceramide,barrier_repair
+ceramide,Ceramide,barrier_repair
+peptides,Palmitoyl Tripeptide-1,anti_aging
+copper peptides,Copper Tripeptide-1,anti_aging
+zinc oxide,Zinc Oxide,sunscreen
+titanium dioxide,Titanium Dioxide,sunscreen,colorant
+avobenzone,Butyl Methoxydibenzoylmethane,sunscreen
+octinoxate,Ethylhexyl Methoxycinnamate,sunscreen
+benzophenone,Benzophenone-3,sunscreen
+sulfates,Sodium Lauryl Sulfate,surfactant,potential_irritant
+sls,Sodium Lauryl Sulfate,surfactant,potential_irritant
+sodium lauryl sulfate,Sodium Lauryl Sulfate,surfactant,potential_irritant
+sles,Sodium Laureth Sulfate,surfactant
+sodium laureth sulfate,Sodium Laureth Sulfate,surfactant
+parabens,Methylparaben,preservative,potential_allergen
+methylparaben,Methylparaben,preservative,potential_allergen
+propylparaben,Propylparaben,preservative,potential_allergen
+butylparaben,Butylparaben,preservative,potential_allergen
+ethylparaben,Ethylparaben,preservative,potential_allergen
+phenoxyethanol,Phenoxyethanol,preservative
+benzyl alcohol,Benzyl Alcohol,preservative
+sodium benzoate,Sodium Benzoate,preservative
+potassium sorbate,Potassium Sorbate,preservative
+formaldehyde,Formaldehyde,preservative,toxic
+formalin,Formaldehyde,preservative,toxic
+diazolidinyl urea,Diazolidinyl Urea,preservative
+imidazolidinyl urea,Imidazolidinyl Urea,preservative
+quaternium-15,Quaternium-15,preservative,potential_allergen
+alcohol,Alcohol Denat,solvent,drying
+ethanol,Alcohol Denat,solvent,drying
+isopropyl alcohol,Isopropyl Alcohol,solvent,drying
+denat alcohol,Alcohol Denat,solvent,drying
+alcohol denat,Alcohol Denat,solvent,drying
+silicones,Dimethicone,emollient
+dimethicone,Dimethicone,emollient
+cyclopentasiloxane,Cyclopentasiloxane,emollient
+cyclomethicone,Cyclomethicone,emollient
+amodimethicone,Amodimethicone,emollient
+lanolin,Lanolin,emollient,potential_allergen
+petrolatum,Petrolatum,emollient
+petroleum jelly,Petrolatum,emollient
+vaseline,Petrolatum,emollient
+mineral oil,Paraffinum Liquidum,emollient
+paraffin,Paraffinum Liquidum,emollient
+urea,Urea,humectant,exfoliant
+allantoin,Allantoin,soothing
+panthenol,Panthenol,soothing
+provitamin b5,Panthenol,soothing
+aloe vera,Aloe Barbadensis Leaf Extract,soothing
+aloe barbadensis,Aloe Barbadensis Leaf Extract,soothing
+chamomile,Chamomilla Recutita Extract,soothing
+green tea,Camellia Sinensis Leaf Extract,antioxidant
+caffeine,Caffeine,stimulant
+kojic acid,Kojic Acid,brightening
+hydroquinone,Hydroquinone,brightening,restricted
+arbutin,Arbutin,brightening
+licorice root,Glycyrrhiza Glabra Root Extract,brightening
+kojic acid,Kojic Acid,brightening
+azelaic acid,Azelaic Acid,anti_acne,brightening
+alpha arbutin,Alpha Arbutin,brightening
+beta arbutin,Arbutin,brightening
+tranexamic acid,Tranexamic Acid,brightening
+ferulic acid,Ferulic Acid,antioxidant
+resveratrol,Resveratrol,antioxidant
+coenzyme q10,Ubiquinone,antioxidant
+ubiquinone,Ubiquinone,antioxidant
+idebenone,Idebenone,antioxidant
+bakuchiol,Bakuchiol,anti_aging
+centella asiatica,Centella Asiatica Extract,soothing
+cica,Centella Asiatica Extract,soothing
+madecassoside,Madecassoside,soothing
+asiaticoside,Asiaticoside,soothing
+snail secretion,Snail Secretion Filtrate,barrier_repair
+snail mucin,Snail Secretion Filtrate,barrier_repair
+bee venom,Bee Venom,anti_aging,potential_allergen
+propolis,Propolis Extract,antimicrobial
+royal jelly,Royal Jelly,moisturizing
+honey,Honey,moisturizing,antimicrobial
+manuka honey,Honey,moisturizing,antimicrobial
+tea tree oil,Melaleuca Alternifolia Leaf Oil,antimicrobial,potential_irritant
+lavender oil,Lavandula Angustifolia Oil,fragrance,potential_allergen
+peppermint oil,Mentha Piperita Oil,fragrance,potential_irritant
+eucalyptus oil,Eucalyptus Globulus Leaf Oil,fragrance,potential_irritant
+rosemary oil,Rosmarinus Officinalis Leaf Oil,antioxidant
+thyme oil,Thymus Vulgaris Oil,antimicrobial,potential_irritant
+oregano oil,Origanum Vulgare Oil,antimicrobial,potential_irritant
+lemon essential oil,Citrus Limon Peel Oil,fragrance,photosensitizing
+orange essential oil,Citrus Aurantium Dulcis Peel Oil,fragrance
+bergamot oil,Citrus Aurantium Bergamia Peel Oil,fragrance,photosensitizing
+lime oil,Citrus Aurantifolia Oil,fragrance,photosensitizing
+grapefruit oil,Citrus Paradisi Peel Oil,fragrance,photosensitizing
+witch hazel,Hamamelis Virginiana Extract,astringent
+rose water,Rosa Damascena Flower Water,soothing
+cucumber extract,Cucumis Sativus Fruit Extract,soothing
+oatmeal,Avena Sativa Kernel Extract,soothing
+colloidal oatmeal,Avena Sativa Kernel Flour,soothing
+rice water,Oryza Sativa Bran Extract,brightening
+sake,Saccharomyces/Rice Ferment Filtrate,exfoliant
+fermented rice water,Saccharomyces/Rice Ferment Filtrate,exfoliant
+ginseng,Panax Ginseng Root Extract,anti_aging
+red ginseng,Panax Ginseng Root Extract,anti_aging
+ginkgo biloba,Ginkgo Biloba Leaf Extract,antioxidant
+turmeric,Curcuma Longa Root Extract,anti_inflammatory
+curcumin,Curcumin,anti_inflammatory
+zinc,Zinc Gluconate,anti_acne
+sulfur,Sulfur,anti_acne
+charcoal,Charcoal Powder,purifying
+activated charcoal,Activated Charcoal,purifying
+clay,Kaolin,purifying
+bentonite clay,Bentonite,purifying
+french clay,Montmorillonite,purifying
+dead sea salt,Sea Salt,exfoliant
+himalayan salt,Sea Salt,exfoliant
+epsom salt,Magnesium Sulfate,exfoliant
+baking soda,Sodium Bicarbonate,exfoliant,potential_irritant
+sodium bicarbonate,Sodium Bicarbonate,exfoliant,potential_irritant
+apple cider vinegar,Pyrus Malus Fruit Extract,exfoliant,potential_irritant
+lemon juice,Citrus Limon Fruit Extract,exfoliant,photosensitizing
+lime juice,Citrus Aurantifolia Fruit Extract,exfoliant,photosensitizing
+tomato extract,Solanum Lycopersicum Fruit Extract,brightening
+potato extract,Solanum Tuberosum Extract,brightening
+carrot oil,Daucus Carota Sativa Seed Oil,emollient
+avocado oil,Persea Gratissima Oil,emollient
+olive oil,Olea Europaea Fruit Oil,emollient
+sunflower oil,Helianthus Annuus Seed Oil,emollient
+safflower oil,Carthamus Tinctorius Seed Oil,emollient
+grape seed oil,Vitis Vinifera Seed Oil,antioxidant
+pomegranate oil,Punica Granatum Seed Oil,antioxidant
+sea buckthorn oil,Hippophae Rhamnoides Oil,antioxidant
+evening primrose oil,Oenothera Biennis Oil,emollient
+borage oil,Borago Officinalis Seed Oil,emollient
+black seed oil,Nigella Sativa Seed Oil,anti_inflammatory
+castor oil,Ricinus Communis Seed Oil,emollient
+hemp seed oil,Cannabis Sativa Seed Oil,emollient
+marula oil,Sclerocarya Birrea Seed Oil,emollient
+baobab oil,Adansonia Digitata Seed Oil,emollient
+tamanu oil,Calophyllum Inophyllum Seed Oil,healing
+neem oil,Azadirachta Indica Seed Oil,antimicrobial
+frankincense oil,Boswellia Serrata Oil,anti_aging
+myrrh oil,Commiphora Myrrha Oil,antimicrobial
+sandalwood oil,Santalum Album Oil,soothing
+ylang ylang oil,Cananga Odorata Flower Oil,fragrance
+geranium oil,Pelargonium Graveolens Oil,fragrance
+clary sage oil,Salvia Sclarea Oil,fragrance
+bergamot,Citrus Aurantium Bergamia Peel Oil,fragrance,photosensitizing
+lemongrass oil,Cymbopogon Schoenanthus Oil,fragrance,potential_irritant
+citronella oil,Cymbopogon Winterianus Oil,fragrance,potential_irritant
+patchouli oil,Pogostemon Cablin Oil,fragrance
+vetiver oil,Vetiveria Zizanoides Root Oil,fragrance
+cedarwood oil,Cedrus Atlantica Bark Oil,fragrance
+pine oil,Pinus Sylvestris Leaf Oil,fragrance,potential_irritant
+juniper oil,Juniperus Communis Fruit Oil,fragrance
+cypress oil,Cupressus Sempervirens Oil,fragrance
+fir oil,Abies Sibirica Oil,fragrance,potential_irritant
+spruce oil,Picea Mariana Leaf Oil,fragrance,potential_irritant
