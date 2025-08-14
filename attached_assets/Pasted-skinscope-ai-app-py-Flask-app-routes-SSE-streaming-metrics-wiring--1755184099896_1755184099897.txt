@@ -1,0 +1,67 @@
+skinscope-ai/
+├─ app.py                          # Flask app: routes, SSE streaming, metrics wiring
+├─ .replit                         # Replit run config (dev only)
+├─ requirements.txt                # All deps (LLM, OCR, FAISS, reranker, etc.)
+├─ .env.example                    # Env vars template (OPENAI_API_KEY, model, port)
+├─ README.md                       # Setup + how to run locally and in cloud later
+│
+├─ agents/                         # Agentic loop (Answer → Critic → Rewrite → Answer)
+│  ├─ __init__.py
+│  ├─ answerer.py                  # Composes cited JSON analysis from evidence
+│  ├─ critic.py                    # Scores grounding/coverage; returns reasons + score∈[0,1]
+│  ├─ rewriter.py                  # Improves/expands query (INCI, synonyms)
+│  ├─ source_picker.py             # Chooses retrieval mode/params
+│  └─ orchestrator.py              # Main loop + stop rules + tracing
+│
+├─ services/                       # Core services (LLM, OCR, retrieval, schemas, etc.)
+│  ├─ __init__.py
+│  ├─ config.py                    # Reads env; central config object
+│  ├─ schemas.py                   # Pydantic models for strict JSON output
+│  ├─ ai_service.py                # OpenAI client helpers (JSON-safe chat wrappers)
+│  ├─ ingredient_service.py        # Tokenize → canonicalize (INCI) → tag hazards
+│  ├─ ocr_service.py               # EasyOCR pipeline (pre/post-processing)
+│  ├─ pdf_service.py               # PDF upload/save; hooks for reindex
+│  ├─ metrics.py                   # Prometheus counters/histograms; request IDs
+│  └─ retrieval/                   # Hybrid retrieval + reranker
+│     ├─ __init__.py
+│     ├─ retrieval_service.py      # Hybrid union (BM25 ∪ dense) + cross-encoder rerank
+│     ├─ bm25_index.py             # In-memory BM25 (rank_bm25)
+│     ├─ dense_index.py            # FAISS HNSW/Flat + embeddings model
+│     └─ reranker.py               # Cross-encoder (ms-marco mini) interface
+│
+├─ templates/
+│  └─ index.html                   # Minimal dark UI: textarea, toggle Agentic, JSON output
+│
+├─ static/
+│  ├─ css/
+│  │  └─ style.css                 # Basic styles
+│  └─ js/
+│     └─ app.js                    # Optional client helpers (SSE reader)
+│
+├─ data/
+│  └─ alias_map.csv                # INCI canonicalization + tags (seed file)
+│
+├─ research_papers/                # Uploaded PDFs (dev)
+├─ faiss_index/                    # Vector index artifacts (dev)
+│
+├─ tests/                          # Quick eval + unit tests
+│  ├─ unit/
+│  │  ├─ test_ingest.py
+│  │  ├─ test_ocr.py
+│  │  ├─ test_matcher.py
+│  │  └─ test_api.py
+│  └─ eval/
+│     ├─ eval_ocr.py               # WER/CER on labeled OCR set
+│     └─ eval_retrieval.py         # Prec@k on labeled queries→citations
+│
+├─ scripts/                        # Dev utilities (local only; not deployment)
+│  ├─ build_index.py               # Rebuild FAISS/BM25 from research_papers/
+│  └─ run_dev.sh                   # Convenience: export env + run app
+│
+└─ infra/                          # For later cloud deploy (we’ll fill when ready)
+   ├─ docker/
+   │  ├─ Dockerfile
+   │  └─ docker-compose.yml
+   └─ cloud/
+      ├─ render.yaml               # Example PaaS config (optional later)
+      └─ fly.toml                  # Example Fly.io config (optional later)
