@@ -30,3 +30,6 @@ jiwer>=3.0.4
 
 # Torch for sentence-transformers / cross-encoder (CPU)
 torch>=2.2.0
+opencv-python
+pytesseract
+werkzeug
