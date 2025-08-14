@@ -1,19 +1,13 @@
 """
-Retrieval system for SkinScope AI.
-
-Provides hybrid search capabilities combining BM25 sparse retrieval
-with dense vector search and cross-encoder reranking for optimal
-evidence retrieval in ingredient analysis.
+Hybrid retrieval public API for SkinScope AI.
+BM25 (sparse) ∪ Dense (FAISS) → Cross-encoder rerank.
 """
 
-from .retrieval_service import RetrievalService
+from .retrieval_service import build_indices, rebuild_indices, search_evidence
 from .bm25_index import BM25Index
 from .dense_index import DenseIndex
-from .reranker import CrossEncoderReranker
+from .reranker import CrossReranker
 
 __all__ = [
-    'RetrievalService',
-    'BM25Index', 
-    'DenseIndex',
-    'CrossEncoderReranker'
+    
 ]
