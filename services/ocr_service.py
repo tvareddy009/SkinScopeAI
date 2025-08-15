@@ -86,17 +86,26 @@ def extract_ingredients_from_image(file_or_dataurl, crop: Optional[Union[str, Di
 
     avg_conf = float(np.mean(confs)) if confs else 0.0
     h, w = img_bgr.shape[:2]
+    
+    # Convert boxes to JSON-serializable format
+    json_boxes = []
+    for box in boxes:
+        if isinstance(box, np.ndarray):
+            json_boxes.append(box.tolist())
+        else:
+            json_boxes.append(box)
+    
     return {
         "raw_text": raw_text,
         "clean_text": ", ".join(t.capitalize() for t in tokens),
         "tokens": tokens,
         "canonical": canonical,
-        "boxes": boxes,
+        "boxes": json_boxes,
         "avg_conf": round(avg_conf, 3),
         "debug": {
-            "angle": round(angle, 2),
+            "angle": round(float(angle), 2),
             "used_dewarp": used_dewarp,
-            "aspect_ratio": round(w / max(1, h), 2)
+            "aspect_ratio": round(float(w) / max(1, float(h)), 2)
         }
     }
 
