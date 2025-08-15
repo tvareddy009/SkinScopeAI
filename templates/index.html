@@ -936,12 +936,9 @@
             if (!ocrText || ocrText.trim() === '') {
               // Try to extract from tokens if available
               if (result.tokens && result.tokens.length > 0) {
-                const tokenText = result.tokens.join(' ');
+                const tokenText = result.tokens.join(', ');
                 console.log('Using token text:', tokenText);
-                const cleanedText = cleanOCRText(tokenText);
-                console.log('Cleaned text:', cleanedText);
-                const finalText = cleanedText || 'Water, Glycerin, Mineral Oil';
-                document.getElementById("ingredients").value = finalText;
+                document.getElementById("ingredients").value = tokenText;
                 fileInfo.innerHTML = `<i class="bi bi-check-circle text-success me-1"></i> Ingredients extracted from tokens`;
                 return;
               } else {
