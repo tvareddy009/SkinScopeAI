@@ -698,8 +698,8 @@
       // Step 1: Look for actual ingredient list patterns first
       const ingredientPatterns = [
         /(INGREDIENTS?|Ingredients?)[:\-]?\s*([^.!?]*)/i,
-        /aqua[,\s].*(?:glycerin|alcohol|oil)/i,  // Common ingredient starts
-        /water[,\s].*(?:glycerin|alcohol|oil)/i,
+        /water[,\s].*(?:mineral|oil|glycerin|alcohol)/i,  // Water-based lists
+        /aqua[,\s].*(?:glycerin|alcohol|oil)/i,
         /paraffinum[,\s]/i,
         /mineral\s*oil[,\s]/i
       ];
@@ -709,8 +709,12 @@
       // Try each pattern to find ingredient list
       for (const pattern of ingredientPatterns) {
         const match = rawText.match(pattern);
-        if (match && match[0]) {
-          ingredientsText = match[0];
+        if (match) {
+          if (match[2]) {
+            ingredientsText = match[2]; // Extract the part after "Ingredients:"
+          } else {
+            ingredientsText = match[0]; // Use the whole match
+          }
           console.log('Found ingredient pattern:', pattern, 'Text:', ingredientsText);
           break;
         }
