@@ -1029,14 +1029,26 @@
             fileInfo.innerHTML = `<i class="bi bi-exclamation-triangle text-warning me-1"></i> No ingredient list found - this appears to be marketing text`;
             document.getElementById("trace").textContent = `⚠️ OCR detected marketing text, not ingredients.\nTo extract ingredients:\n- Find the back/side of product with ingredient list\n- Look for text starting with "Ingredients:" or "INCI:"\n- Make sure the ingredient list is visible and clear`;
           }
+        } else if (result?.error) {
+          throw new Error(result.error);
         } else {
-          throw new Error(result?.error || 'OCR processing failed');
+          throw new Error('Unexpected OCR response format');
         }
         
       } catch (error) {
-        fileInfo.innerHTML = `<i class="bi bi-exclamation-triangle text-danger me-1"></i> OCR failed: ${error.message}`;
         console.error('OCR processing error:', error);
-        document.getElementById("trace").textContent = `❌ OCR Error: ${error.message}\nTry using the camera or a clearer image.`;
+        
+        // Handle different error types
+        if (error.message.includes('No ingredient list found')) {
+          fileInfo.innerHTML = `<i class="bi bi-info-circle text-info me-1"></i> No ingredients detected - try the ingredient list section`;
+          document.getElementById("trace").textContent = `ℹ️ This image doesn't contain an ingredient list.\nTip: Look for text starting with "Ingredients:" on product packaging.`;
+        } else if (error.message.includes('Server error: 500')) {
+          fileInfo.innerHTML = `<i class="bi bi-exclamation-triangle text-warning me-1"></i> Processing timeout - image too complex`;
+          document.getElementById("trace").textContent = `⏱️ OCR processing took too long.\nTry: Simpler image, better lighting, or manual entry.`;
+        } else {
+          fileInfo.innerHTML = `<i class="bi bi-exclamation-triangle text-danger me-1"></i> OCR failed: ${error.message}`;
+          document.getElementById("trace").textContent = `❌ OCR Error: ${error.message}\nTry using the camera or a clearer image.`;
+        }
       }
     }
 
