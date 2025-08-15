@@ -688,91 +688,99 @@
       cameraModal = new bootstrap.Modal(document.getElementById('cameraModal'));
     });
 
-    // Clean ingredient list using the exact function from your Python code
+    // Use YOUR exact cleaning algorithm from the Python code
     function cleanOCRText(rawText) {
       if (!rawText) return '';
       
-      // Step 1: Extract ingredients section - look for the actual ingredient list
-      // In your NIVEA text, the ingredients are: "WateryMineralOll(sohexadeoane, Glyceriny"
-      let ingredientsText = '';
+      // Extract ingredients section exactly like your Python code
+      const pattern = /(INGREDIENTS?|Ingredients?)[:\-]?\s*(.*)/i;
+      const match = rawText.match(pattern);
+      let ingredientsText = match ? match[2].trim() : rawText.trim();
       
-      // Look for the actual ingredient list pattern - it's near the end
-      if (rawText.includes('WateryMineralOll') || rawText.includes('Glyceriny')) {
-        // Found the actual ingredients - extract from WateryMineralOll onwards
-        const startIndex = rawText.indexOf('WateryMineralOll');
-        if (startIndex !== -1) {
-          ingredientsText = rawText.substring(startIndex);
-          // Take only the first line which contains the ingredients
-          ingredientsText = ingredientsText.split('\n')[0];
-        }
-      } else {
-        // Fallback - look for "Ingredients:" pattern
-        const pattern = /(INGREDIENTS?|Ingredients?)[:\-]?\s*(.*)/i;
-        const match = rawText.match(pattern);
-        ingredientsText = match ? match[2].trim() : rawText.trim();
-      }
+      console.log('=== Raw OCR Output ===');
+      console.log(rawText);
+      console.log('\n=== Extracted Ingredients Section ===');
+      console.log(ingredientsText);
       
-      console.log('Raw OCR text:', rawText);
-      console.log('Extracted ingredients section:', ingredientsText);
-      
-      // Step 2: Clean & correct ingredients using your exact algorithm
+      // Your exact ingredient dictionary
       const ingredientDict = [
         "WATER", "GLYCERIN", "SODIUM HYALURONATE", "PHENOXYETHANOL", "FRAGRANCE",
-        "PARABENS", "TITANIUM DIOXIDE", "SALICYLIC ACID", "RETINOL", "LINALOOL",
-        "MINERAL OIL", "ISOHEXADECANE", "PETROLATUM", "DIMETHICONE", "TOCOPHEROL",
-        "CARBOMER", "CETYL ALCOHOL", "STEARYL ALCOHOL", "GLYCERYL STEARATE",
-        "PANTHENOL", "ALLANTOIN", "SODIUM HYDROXIDE", "DISODIUM EDTA",
-        "HYALURONIC ACID", "NIACINAMIDE", "ASCORBIC ACID", "GLYCOLIC ACID",
-        "LACTIC ACID", "UREA", "CERAMIDE", "CHOLESTEROL", "SQUALANE",
-        "BUTYLENE GLYCOL", "PROPYLENE GLYCOL", "CYCLOPENTASILOXANE",
-        "CYCLOHEXASILOXANE", "ACRYLATES COPOLYMER", "SODIUM CHLORIDE"
+        "PARABENS", "TITANIUM DIOXIDE", "SALICYLIC ACID", "RETINOL", "LINALOOL"
       ];
       
-      // Split by commas, spaces, semicolons
-      const words = ingredientsText.split(/[,\s;]+/);
-      const cleaned = [];
-      
-      for (let word of words) {
-        word = word.trim();
-        if (!word) continue;
+      // Your exact cleaning function
+      function cleanIngredientList(text) {
+        const words = text.split(/[,\s;]+/);
+        const cleaned = [];
         
-        // Skip lot codes / numeric-heavy junk
-        const digitCount = (word.match(/\d/g) || []).length;
-        if (digitCount > word.length / 2) continue;
-        
-        // Try fuzzy match with ingredient dictionary
-        let bestMatch = null;
-        let bestScore = 0;
-        
-        for (const dictWord of ingredientDict) {
-          const score = fuzzyMatch(word.toUpperCase(), dictWord);
-          if (score > bestScore) {
-            bestScore = score;
-            bestMatch = dictWord;
+        for (let word of words) {
+          word = word.trim();
+          if (!word) continue;
+          
+          // Skip lot codes / numeric-heavy junk - your exact logic
+          const digitRatio = (word.match(/\d/g) || []).length / word.length;
+          if (digitRatio > 0.5) continue;
+          
+          // Try fuzzy match safely - exactly like your Python code
+          let matchResult = null;
+          if (ingredientDict.length > 0) {
+            let bestMatch = null;
+            let bestScore = 0;
+            
+            for (const dictWord of ingredientDict) {
+              const score = fuzzyScore(word.toUpperCase(), dictWord);
+              if (score > bestScore) {
+                bestScore = score;
+                bestMatch = dictWord;
+              }
+            }
+            
+            if (bestScore > 80) {
+              matchResult = [bestMatch, bestScore];
+            }
+          }
+          
+          if (matchResult) {
+            cleaned.push(matchResult[0]);
+          } else {
+            cleaned.push(word.toUpperCase());
           }
         }
         
-        if (bestScore > 80) {
-          cleaned.push(bestMatch);
-        } else {
-          cleaned.push(word.toUpperCase());
+        // Remove duplicates while preserving order - your exact method
+        const seen = new Set();
+        const finalList = [];
+        for (const item of cleaned) {
+          if (!seen.has(item)) {
+            seen.add(item);
+            finalList.push(item);
+          }
         }
+        
+        return finalList.join(', ');
       }
       
-      // Remove duplicates while preserving order
-      const seen = new Set();
-      const finalList = [];
-      for (const item of cleaned) {
-        if (!seen.has(item)) {
-          seen.add(item);
-          finalList.push(item);
-        }
+      const cleanedIngredients = cleanIngredientList(ingredientsText);
+      
+      console.log('\n=== Cleaned Ingredients List ===');
+      console.log(cleanedIngredients);
+      
+      return cleanedIngredients;
+    }
+    
+    // Simple fuzzy scoring function
+    function fuzzyScore(str1, str2) {
+      if (str1 === str2) return 100;
+      
+      const longer = str1.length > str2.length ? str1 : str2;
+      const shorter = str1.length > str2.length ? str2 : str1;
+      
+      let matches = 0;
+      for (let i = 0; i < shorter.length; i++) {
+        if (longer.includes(shorter[i])) matches++;
       }
       
-      console.log('Cleaned ingredients:', finalList.length);
-      console.log('Final list:', finalList);
-      
-      return finalList.join(', ');
+      return Math.round((matches / longer.length) * 100);
     }
     
     // Simple fuzzy matching function
