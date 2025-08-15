@@ -694,7 +694,7 @@
       return rawText || '';
     }
     
-    // Use server's pre-cleaned ingredient results
+    // Use server's pre-cleaned ingredient results - CLEAN VERSION
     function useServerCleanedText(serverResult) {
       if (!serverResult || !serverResult.clean_text) {
         console.log('No clean_text from server');
@@ -705,76 +705,6 @@
       console.log(serverResult.clean_text);
       
       return serverResult.clean_text;
-      
-      console.log('=== Raw OCR Output ===');
-      console.log(rawText);
-      console.log('\n=== Extracted Ingredients Section ===');
-      console.log(ingredientsText);
-      
-      // Your exact ingredient dictionary
-      const ingredientDict = [
-        "WATER", "GLYCERIN", "SODIUM HYALURONATE", "PHENOXYETHANOL", "FRAGRANCE",
-        "PARABENS", "TITANIUM DIOXIDE", "SALICYLIC ACID", "RETINOL", "LINALOOL"
-      ];
-      
-      // Your exact cleaning function
-      function cleanIngredientList(text) {
-        const words = text.split(/[,\s;]+/);
-        const cleaned = [];
-        
-        for (let word of words) {
-          word = word.trim();
-          if (!word) continue;
-          
-          // Skip lot codes / numeric-heavy junk - your exact logic
-          const digitRatio = (word.match(/\d/g) || []).length / word.length;
-          if (digitRatio > 0.5) continue;
-          
-          // Try fuzzy match safely - exactly like your Python code
-          let matchResult = null;
-          if (ingredientDict.length > 0) {
-            let bestMatch = null;
-            let bestScore = 0;
-            
-            for (const dictWord of ingredientDict) {
-              const score = fuzzyScore(word.toUpperCase(), dictWord);
-              if (score > bestScore) {
-                bestScore = score;
-                bestMatch = dictWord;
-              }
-            }
-            
-            if (bestScore > 80) {
-              matchResult = [bestMatch, bestScore];
-            }
-          }
-          
-          if (matchResult) {
-            cleaned.push(matchResult[0]);
-          } else {
-            cleaned.push(word.toUpperCase());
-          }
-        }
-        
-        // Remove duplicates while preserving order - your exact method
-        const seen = new Set();
-        const finalList = [];
-        for (const item of cleaned) {
-          if (!seen.has(item)) {
-            seen.add(item);
-            finalList.push(item);
-          }
-        }
-        
-        return finalList.join(', ');
-      }
-      
-      const cleanedIngredients = cleanIngredientList(ingredientsText);
-      
-      console.log('\n=== Cleaned Ingredients List ===');
-      console.log(cleanedIngredients);
-      
-      return cleanedIngredients;
     }
     
     // Simple fuzzy scoring function
