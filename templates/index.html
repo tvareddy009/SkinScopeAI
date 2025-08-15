@@ -688,80 +688,52 @@
       cameraModal = new bootstrap.Modal(document.getElementById('cameraModal'));
     });
 
-    // Comprehensive ingredient extraction - extract ALL possible ingredients
+    // Extract ONLY actual ingredient names - ignore marketing text
     function cleanOCRText(ocrText) {
       if (!ocrText) return '';
       
-      const text = ocrText.toLowerCase();
-      const foundIngredients = [];
+      // Look for the actual ingredient list pattern "Ingredients: ..."
+      const ingredientMatch = ocrText.match(/ingredients?[:\s]+([^.!?]*)/i);
       
-      // Step 1: Known ingredient patterns from the text
-      const knownPatterns = [
-        { match: /watery|aqua/g, name: 'Water' },
-        { match: /glyceriny?|glycerin/g, name: 'Glycerin' },
-        { match: /mineraloil|mineral\s*oil/g, name: 'Mineral Oil' },
-        { match: /sohexadecane|isohexadecane|hexadecane/g, name: 'Isohexadecane' },
-        { match: /fra\s*rance|fragrance|parfum/g, name: 'Fragrance' },
-        { match: /pawmycei|panthenol|panthen/g, name: 'Panthenol' },
-        { match: /lieztia|allantoin/g, name: 'Allantoin' },
-        { match: /cetyl\s*alcohol|cetyl|alcohol/g, name: 'Cetyl Alcohol' },
-        { match: /stearate/g, name: 'Glyceryl Stearate' },
-        { match: /phenoxy/g, name: 'Phenoxyethanol' },
-        { match: /carbomer/g, name: 'Carbomer' },
-        { match: /tocopherol|vitamin\s*e/g, name: 'Tocopherol' },
-        { match: /dimethicone/g, name: 'Dimethicone' },
-        { match: /petrolatum/g, name: 'Petrolatum' },
-        { match: /sodium/g, name: 'Sodium Hydroxide' },
-        { match: /edta/g, name: 'Disodium EDTA' }
-      ];
-      
-      // Find known patterns
-      for (const pattern of knownPatterns) {
-        if (pattern.match.test(text)) {
-          foundIngredients.push(pattern.name);
-        }
+      if (ingredientMatch && ingredientMatch[1]) {
+        // Found ingredient list - extract clean ingredient names
+        const ingredientText = ingredientMatch[1];
+        
+        const ingredients = ingredientText
+          .split(/[,;]+/) // Split by commas/semicolons
+          .map(ingredient => {
+            return ingredient
+              .trim()
+              .replace(/\.$/, '') // Remove trailing periods
+              .replace(/\s+/g, ' ') // Normalize spaces
+              .replace(/^\W+|\W+$/g, '') // Remove leading/trailing non-word chars
+              .trim();
+          })
+          .filter(ingredient => {
+            return ingredient && 
+                   ingredient.length >= 3 && 
+                   ingredient.length <= 40 &&
+                   // Only keep actual ingredient-like names
+                   !/^(and|or|the|of|in|on|at|by|for|with|from|to|as|is|are|was|were|be|been|being|have|has|had|do|does|did|will|would|could|should|may|might|must|can|cannot|shall|should|ought|etc)$/i.test(ingredient);
+          })
+          .map(ingredient => {
+            // Proper case formatting for ingredient names
+            return ingredient
+              .split(' ')
+              .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+              .join(' ')
+              .replace(/\b(PEG|EDTA|SLS|SLES|BHA|BHT|CI|FD&C|D&C)\b/gi, match => match.toUpperCase());
+          });
+        
+        console.log('Clean ingredients extracted:', ingredients.length);
+        console.log('Ingredients:', ingredients);
+        
+        return ingredients.join(', ');
       }
       
-      // Step 2: Extract ALL words that could be ingredients from the whole text
-      // Split text and find potential ingredient words
-      const words = text
-        .replace(/[^\w\s,()-]/g, ' ') // Keep only words, spaces, commas, hyphens, parentheses
-        .split(/[\s,;.()]+/)
-        .filter(word => {
-          const w = word.trim();
-          return w.length >= 3 && 
-                 w.length <= 30 &&
-                 w.match(/[a-z]/i) &&
-                 !w.match(/^\d+$/) && // Not just numbers
-                 // Filter out obvious non-ingredients
-                 !/^(the|and|for|with|dry|skin|very|just|after|day|week|month|year|feeling|nice|good|bad|new|old|nivea|care|promise|deep|nourishing|serum|formula|hours|transform|moisturized|noticeably|softer|provides|leaves|soft|smooth|selected|according|quality|standards|caution|keep|out|reach|children|external|use|only|avoid|contact|eyes|stop|irritation|develops|www|com|questions)$/i.test(w);
-        })
-        .map(word => {
-          // Clean up and format each word as a potential ingredient
-          let cleaned = word
-            .replace(/\d+/g, '') // Remove numbers from middle of words
-            .replace(/^[^a-z]+|[^a-z]+$/gi, '') // Remove non-letter prefixes/suffixes
-            .trim();
-          
-          if (cleaned.length >= 3) {
-            // Proper case formatting
-            return cleaned.charAt(0).toUpperCase() + cleaned.slice(1).toLowerCase();
-          }
-          return null;
-        })
-        .filter(word => word && word.length >= 3)
-        .slice(0, 20); // Reasonable limit to avoid overwhelming
-      
-      // Step 3: Combine known ingredients with extracted words
-      const allIngredients = [...foundIngredients, ...words];
-      
-      // Remove duplicates and return
-      const uniqueIngredients = [...new Set(allIngredients)];
-      
-      console.log('Total ingredients extracted:', uniqueIngredients.length);
-      console.log('Ingredients found:', uniqueIngredients);
-      
-      return uniqueIngredients.length > 0 ? uniqueIngredients.join(', ') : '';
+      // Fallback: no clean ingredient list found
+      console.log('No ingredient list pattern found in OCR text');
+      return '';
     }
 
     // Check if the OCR text is already a clean ingredient list
