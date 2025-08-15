@@ -229,6 +229,82 @@
       border: 1px solid rgba(16, 185, 129, 0.3);
     }
     
+    /* How it works card styles */
+    .how-it-works-card {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(139, 92, 246, 0.05));
+      border: 1px solid rgba(99, 102, 241, 0.2);
+      border-radius: 16px;
+      padding: 2rem;
+      height: fit-content;
+    }
+    
+    .workflow-steps {
+      margin-bottom: 2rem;
+    }
+    
+    .workflow-step {
+      display: flex;
+      align-items: flex-start;
+      margin-bottom: 2rem;
+      gap: 1rem;
+    }
+    
+    .workflow-step:last-child {
+      margin-bottom: 0;
+    }
+    
+    .step-icon {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 1.1rem;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+    }
+    
+    .step-content {
+      flex: 1;
+    }
+    
+    .step-title {
+      color: #e2e8f0;
+      margin-bottom: 0.5rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+    
+    .step-description {
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      margin-bottom: 0;
+      line-height: 1.4;
+    }
+    
+    .features-highlight {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid rgba(99, 102, 241, 0.2);
+    }
+    
+    .feature-tag {
+      background: rgba(99, 102, 241, 0.15);
+      color: #a5b4fc;
+      padding: 0.4rem 0.8rem;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      border: 1px solid rgba(99, 102, 241, 0.3);
+      display: flex;
+      align-items: center;
+    }
+
     @media (max-width: 768px) {
       .hero-title {
         font-size: 2rem;
@@ -238,6 +314,15 @@
       }
       .analysis-card {
         padding: 1.5rem;
+      }
+      .how-it-works-card {
+        padding: 1.5rem;
+      }
+      .workflow-step {
+        margin-bottom: 1.5rem;
+      }
+      .features-highlight {
+        justify-content: center;
       }
     }
   </style>
@@ -334,21 +419,54 @@
 
         <div class="col-lg-4">
           <div class="mt-4 mt-lg-0">
-            <h6 class="text-muted mb-3">
-              <i class="bi bi-info-circle me-2"></i>How it works
-            </h6>
-            <div class="small text-muted">
-              <div class="d-flex align-items-start mb-2">
-                <i class="bi bi-1-circle me-2 mt-1"></i>
-                <div>Enter ingredients or upload product image/PDF</div>
+            <div class="how-it-works-card">
+              <h6 class="mb-4">
+                <i class="bi bi-lightbulb me-2" style="color: var(--primary-color);"></i>
+                <span style="background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; font-weight: 600;">How it works</span>
+              </h6>
+              
+              <div class="workflow-steps">
+                <div class="workflow-step">
+                  <div class="step-icon">
+                    <i class="bi bi-upload"></i>
+                  </div>
+                  <div class="step-content">
+                    <h6 class="step-title">Upload & Extract</h6>
+                    <p class="step-description">Snap photos, upload images, or paste ingredient lists for instant OCR processing</p>
+                  </div>
+                </div>
+                
+                <div class="workflow-step">
+                  <div class="step-icon">
+                    <i class="bi bi-cpu"></i>
+                  </div>
+                  <div class="step-content">
+                    <h6 class="step-title">AI Analysis</h6>
+                    <p class="step-description">Advanced AI evaluates safety profiles, interactions, and potential risks</p>
+                  </div>
+                </div>
+                
+                <div class="workflow-step">
+                  <div class="step-icon">
+                    <i class="bi bi-shield-check"></i>
+                  </div>
+                  <div class="step-content">
+                    <h6 class="step-title">Safety Report</h6>
+                    <p class="step-description">Get comprehensive safety scores, warnings, and personalized recommendations</p>
+                  </div>
+                </div>
               </div>
-              <div class="d-flex align-items-start mb-2">
-                <i class="bi bi-2-circle me-2 mt-1"></i>
-                <div>AI analyzes safety profiles and interactions</div>
-              </div>
-              <div class="d-flex align-items-start">
-                <i class="bi bi-3-circle me-2 mt-1"></i>
-                <div>Get detailed safety assessment and recommendations</div>
+              
+              <div class="features-highlight">
+                <div class="feature-tag">
+                  <i class="bi bi-lightning me-1"></i>Real-time Analysis
+                </div>
+                <div class="feature-tag">
+                  <i class="bi bi-camera me-1"></i>OCR Powered
+                </div>
+                <div class="feature-tag">
+                  <i class="bi bi-robot me-1"></i>AI Enhanced
+                </div>
               </div>
             </div>
           </div>
