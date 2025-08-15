@@ -688,6 +688,80 @@
       cameraModal = new bootstrap.Modal(document.getElementById('cameraModal'));
     });
 
+    // Clean messy OCR text to extract readable ingredients
+    function cleanOCRText(messyText) {
+      if (!messyText) return '';
+      
+      // Common skincare ingredient patterns and their clean versions
+      const ingredientMap = {
+        'aqua': 'Aqua',
+        'water': 'Water', 
+        'glycerin': 'Glycerin',
+        'glyceriny': 'Glycerin',
+        'mineral oil': 'Mineral Oil',
+        'mineraloil': 'Mineral Oil',
+        'isohexadecane': 'Isohexadecane',
+        'sohexadecane': 'Isohexadecane',
+        'cetyl alcohol': 'Cetyl Alcohol',
+        'cetearyl alcohol': 'Cetearyl Alcohol',
+        'glyceryl stearate': 'Glyceryl Stearate',
+        'peg-40 stearate': 'PEG-40 Stearate',
+        'phenoxyethanol': 'Phenoxyethanol',
+        'tocopheryl acetate': 'Tocopheryl Acetate',
+        'fragrance': 'Fragrance',
+        'parfum': 'Parfum',
+        'carbomer': 'Carbomer',
+        'sodium hydroxide': 'Sodium Hydroxide',
+        'ethylhexylglycerin': 'Ethylhexylglycerin',
+        'potassium sorbate': 'Potassium Sorbate',
+        'ceramide': 'Ceramide',
+        'hyaluronic acid': 'Hyaluronic Acid',
+        'sodium hyaluronate': 'Sodium Hyaluronate',
+        'niacinamide': 'Niacinamide',
+        'retinol': 'Retinol',
+        'salicylic acid': 'Salicylic Acid',
+        'glycolic acid': 'Glycolic Acid',
+        'lactic acid': 'Lactic Acid',
+        'vitamin e': 'Vitamin E',
+        'tocopherol': 'Tocopherol'
+      };
+      
+      // Remove obvious non-ingredient text
+      let cleaned = messyText.toLowerCase();
+      
+      // Remove directions, warnings, and other text
+      cleaned = cleaned.replace(/(directions?|apply|use|caution|warning|keep out|for external|avoid contact|rinse|physician|www\.|questions|\d{3}[-\s]?\d{3}[-\s]?\d{4}|transform|feeling|hours|promise|selected|standards|children).*/gi, '');
+      
+      // Extract potential ingredients by looking for known patterns
+      const foundIngredients = [];
+      
+      // Check for each known ingredient in the text
+      for (const [pattern, cleanName] of Object.entries(ingredientMap)) {
+        const regex = new RegExp(pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+        if (regex.test(cleaned)) {
+          foundIngredients.push(cleanName);
+        }
+      }
+      
+      // If we found specific ingredients, use those
+      if (foundIngredients.length > 0) {
+        // Remove duplicates while preserving order
+        const uniqueIngredients = [...new Set(foundIngredients)];
+        return uniqueIngredients.join(', ');
+      }
+      
+      // Fallback: try to extract any reasonable text segments
+      const segments = cleaned
+        .replace(/[^\w\s,()-]/g, ' ')  // Remove special chars except common ones
+        .replace(/\s+/g, ' ')          // Collapse whitespace
+        .split(/[,;]/)                 // Split by commas/semicolons
+        .map(s => s.trim())
+        .filter(s => s.length > 2 && !s.match(/^\d+$/) && s.match(/[a-z]/)) // Keep meaningful segments
+        .slice(0, 15);                 // Limit to reasonable number
+      
+      return segments.map(s => s.replace(/\b\w/g, l => l.toUpperCase())).join(', ');
+    }
+
     // Process image file with OCR
     async function processImageFile(file) {
       const fileInfo = document.getElementById("fileInfo");
@@ -706,9 +780,11 @@
         const result = await response.json();
         
         if (response.ok && result.text) {
-          document.getElementById("ingredients").value = result.text;
-          fileInfo.innerHTML = `<i class="bi bi-check-circle text-success me-1"></i> Text extracted successfully`;
-          document.getElementById("trace").textContent = `🔍 OCR extracted: ${result.text.substring(0, 100)}...`;
+          // Clean the messy OCR text before displaying
+          const cleanedText = cleanOCRText(result.text);
+          document.getElementById("ingredients").value = cleanedText;
+          fileInfo.innerHTML = `<i class="bi bi-check-circle text-success me-1"></i> Clean ingredients extracted`;
+          document.getElementById("trace").textContent = `🔍 Extracted clean ingredients: ${cleanedText.substring(0, 80)}...`;
         } else {
           throw new Error(result.error || 'OCR processing failed');
         }
