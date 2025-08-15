@@ -310,12 +310,14 @@ _SECTION_PATTERNS = [
 def _extract_ingredient_section(text: str) -> str:
     t = text or ""
     
-    # PRIORITY: Look for "INGREDIENTS:" specifically and extract everything after it
-    ingredients_match = re.search(r"ingredients?[:\s]+(.+?)(?:\.|$)", t, flags=re.IGNORECASE | re.DOTALL)
-    if ingredients_match:
-        found = ingredients_match.group(1).strip()
-        # Return if we found actual ingredient content
-        if len(found) > 10:
+    # Find the LAST occurrence of "ingredients:" - this is usually the actual ingredient list
+    ingredients_matches = list(re.finditer(r"ingredi?ents?[:\s]+(.+?)(?:\.|$)", t, flags=re.IGNORECASE | re.DOTALL))
+    if ingredients_matches:
+        # Take the LAST match (the actual ingredient list, not marketing text)
+        last_match = ingredients_matches[-1]
+        found = last_match.group(1).strip()
+        # Return if we found content
+        if len(found) > 5:
             return found
     
     # Fallback: Look for the exact NIVEA pattern if "Ingredients:" not found
