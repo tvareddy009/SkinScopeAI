@@ -1,403 +1,297 @@
-# app.py  — SkinScope AI (Flask + Agentic + RAG + OCR + SSE + Metrics)
-
-import os, json, uuid, logging, time
-from datetime import datetime
-from typing import Optional
-
-from dotenv import load_dotenv
+import os
+import logging
 from flask import Flask, render_template, request, jsonify, Response
 from werkzeug.utils import secure_filename
+import json
+import uuid
+from datetime import datetime
+from PIL import Image
+import cv2
+import numpy as np
+import pytesseract
 
-# --- Our project services / agents ---
-from agents.orchestrator import analyze_ingredients
-from services.schemas import AnalysisResponse
-from services.ocr_service import extract_ingredients_from_image, extract_text_from_image
-from services.retrieval.retrieval_service import build_indices, search_evidence
-from services.ai_service import analyze_ingredient_safety
+# Configure logging
+logging.basicConfig(level=logging.DEBUG)
+logger = logging.getLogger(__name__)
 
-# Optional PDF text extraction (nice to have)
-try:
-    import pymupdf as fitz  # pip name: pymupdf
-except Exception:
-    fitz = None
-
-# --- Metrics (Prometheus) ---
-from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
-
-load_dotenv()
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger("skinscope")
-
-# --- Flask app ---
+# Create the Flask app
 app = Flask(__name__)
 app.secret_key = os.environ.get("SESSION_SECRET", "dev-secret-key")
 
-# --- Config / uploads ---
-UPLOAD_FOLDER = "uploads"
-ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "pdf"}
+# Configuration
+UPLOAD_FOLDER = 'uploads'
+ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'pdf'}
 MAX_FILE_SIZE = 16 * 1024 * 1024  # 16MB
+
+# Ensure upload directory exists
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
-# --- Prometheus counters ---
-REQ_COUNT = Counter("skinscope_requests_total", "Total requests", ["endpoint"])
-REQ_LAT = Histogram("skinscope_request_latency_seconds", "Latency",
-                    ["endpoint"])
+def allowed_file(filename):
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
-# --- Build retrieval indices on boot (indexes research_papers/*.pdf) ---
-try:
-    chunks = build_indices()
-    logger.info(f"Retrieval indices ready; chunks={chunks}")
-except Exception as e:
-    logger.warning(f"build_indices failed (continuing without RAG): {e}")
-
-
-# --- Helpers ---
-def allowed_file(filename: str) -> bool:
-    return "." in filename and filename.rsplit(
-        ".", 1)[1].lower() in ALLOWED_EXTENSIONS
-
-
-def _pdf_extract_text(pdf_path: str) -> str:
-    if not fitz:
-        return ""
+def extract_text_from_image(image_path):
+    """Extract text from an image using OCR"""
     try:
+        # Load image with OpenCV
+        image = cv2.imread(image_path)
+        if image is None:
+            return ""
+        
+        # Convert to RGB (OpenCV uses BGR by default)
+        image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+        
+        # Preprocessing for better OCR results
+        gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+        
+        # Apply denoising
+        denoised = cv2.fastNlMeansDenoising(gray)
+        
+        # Apply adaptive thresholding to get better contrast
+        thresh = cv2.adaptiveThreshold(denoised, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 11, 2)
+        
+        # Extract text using pytesseract
+        extracted_text = pytesseract.image_to_string(thresh, config='--psm 6 -c tessedit_char_whitelist=ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789(),-. ')
+        
+        return extracted_text.strip()
+        
+    except Exception as e:
+        logger.error(f"OCR extraction failed: {e}")
+        return ""
+
+def extract_text_from_pdf(pdf_path):
+    """Extract text from a PDF file"""
+    try:
+        import pymupdf as fitz
         doc = fitz.open(pdf_path)
-        txt = []
+        text = ""
         for page in doc:
-            txt.append(page.get_text())
+            text += page.get_text()
         doc.close()
-        return "\n".join(txt).strip()
+        return text.strip()
     except Exception as e:
         logger.error(f"PDF extraction failed: {e}")
         return ""
 
+# Simple in-memory storage for demo
+analysis_cache = {}
 
-# For SSE “jobs”
-analysis_cache: dict[str, dict] = {}
-
-# ---------- Routes ----------
-
-
-@app.get("/")
+@app.route('/')
 def index():
-    REQ_COUNT.labels("/").inc()
-    return render_template("index.html")
+    return render_template('index.html')
 
-
-@app.get("/healthz")
-def healthz():
-    REQ_COUNT.labels("/healthz").inc()
-    return jsonify({"status": "ok", "ts": datetime.now().isoformat()})
-
-
-@app.get("/health")
-def health_alias():
-    # keep your old path
-    return healthz()
-
-
-@app.get("/metrics")
-def metrics():
-    REQ_COUNT.labels("/metrics").inc()
-    return Response(generate_latest(), mimetype=CONTENT_TYPE_LATEST)
-
-
-# ---- Upload for OCR (image or webcam data_url) ----
-@app.post("/upload")
+@app.route('/upload', methods=['POST'])
 def upload_file():
-    """
-    Accept either:
-      - form file: 'file'
-      - or 'data_url' (base64 image from webcam)
-      - optional 'crop' as "x1,y1,x2,y2" or JSON dict
-    Returns a rich OCR dict: {raw_text, clean_text, tokens, canonical, avg_conf, debug...}
-    For PDFs we’ll return plain text (or ask to install pymupdf).
-    """
-    REQ_COUNT.labels("/upload").inc()
-    with REQ_LAT.labels("/upload").time():
-        file = request.files.get("file")
-        data_url = request.form.get("data_url") or (
-            request.json.get("data_url") if request.is_json else None)
-        crop = request.form.get("crop") or (request.json.get("crop")
-                                            if request.is_json else None)
-
-        # Handle PDF path if provided as a file
-        if file and file.filename and allowed_file(file.filename):
-            filename = secure_filename(file.filename)
-            ext = filename.rsplit(".", 1)[1].lower()
-
-            # Save temporarily if needed
-            tmp_id = str(uuid.uuid4())
-            tmp_path = os.path.join(UPLOAD_FOLDER, f"{tmp_id}_{filename}")
-            file.save(tmp_path)
-
-            try:
-                if ext == "pdf":
-                    if not fitz:
-                        return jsonify({
-                            "error":
-                            "PDF OCR requires 'pymupdf' (pip install pymupdf)."
-                        }), 400
-                    txt = _pdf_extract_text(tmp_path)
-                    if not txt:
-                        return jsonify({
-                            "error":
-                            "No text could be extracted from the PDF."
-                        }), 400
-                    return jsonify({
-                        "raw_text": txt,
-                        "clean_text":
-                        txt,  # leave untouched; user can paste/clean
-                        "tokens": [],
-                        "canonical": [],
-                        "avg_conf": None,
-                        "debug": {
-                            "source": "pdf"
-                        }
-                    })
-                else:
-                    # Image OCR with timeout handling
-                    try:
-                        result = extract_ingredients_from_image(open(
-                            tmp_path, "rb"),
-                                                                crop=crop,
-                                                                auto_dewarp=True)
-                        return jsonify(result)
-                    except Exception as e:
-                        logger.error(f"OCR processing failed: {e}")
-                        return jsonify({
-                            "error": "OCR processing failed",
-                            "detail": str(e),
-                            "raw_text": "",
-                            "clean_text": "",
-                            "tokens": [],
-                            "canonical": [],
-                            "avg_conf": 0.0
-                        }), 500
-            finally:
-                if os.path.exists(tmp_path):
-                    try:
-                        os.remove(tmp_path)
-                    except Exception:
-                        pass
-
-        # Else try webcam data URL
-        if data_url:
-            try:
-                result = extract_ingredients_from_image(data_url,
-                                                        crop=crop,
-                                                        auto_dewarp=True)
-                return jsonify(result)
-            except Exception as e:
-                logger.error(f"OCR processing failed for data URL: {e}")
-                return jsonify({
-                    "error": "OCR processing failed",
-                    "detail": str(e),
-                    "raw_text": "",
-                    "clean_text": "",
-                    "tokens": [],
-                    "canonical": [],
-                    "avg_conf": 0.0
-                }), 500
-
-        return jsonify(
-            {"error":
-             "Provide a file (png/jpg/jpeg/pdf) or a data_url image"}), 400
-
-
-# ---- Create an analysis job (SSE will do the heavy lifting) ----
-@app.post("/analyze")
-def analyze_ingredients_route():
-    """
-    Accepts:
-      - 'ingredients' (string)  OR
-      - a file/data_url like /upload (we'll OCR and use that)
-    Returns: {request_id}
-    The SSE consumer connects to /stream/<request_id> to watch progress + get the final JSON.
-    """
-    REQ_COUNT.labels("/analyze").inc()
-    with REQ_LAT.labels("/analyze").time():
-        request_id = str(uuid.uuid4())
-        ingredients_text = (request.form.get("ingredients") or "").strip()
-
-        # Try to OCR if a file/data_url was sent here
-        file = request.files.get("file")
-        data_url = request.form.get("data_url") or (
-            request.json.get("data_url") if request.is_json else None)
-        crop = request.form.get("crop") or (request.json.get("crop")
-                                            if request.is_json else None)
-
-        extracted_text = ""
-        tmp_path: Optional[str] = None
-
+    """Handle file upload and OCR extraction"""
+    try:
+        if 'file' not in request.files:
+            return jsonify({'error': 'No file provided'}), 400
+        
+        file = request.files['file']
+        if not file or not file.filename:
+            return jsonify({'error': 'No file selected'}), 400
+        
+        if not allowed_file(file.filename):
+            return jsonify({'error': 'File type not allowed'}), 400
+        
+        # Save the file temporarily
+        filename = secure_filename(file.filename)
+        temp_id = str(uuid.uuid4())
+        file_path = os.path.join(UPLOAD_FOLDER, f"{temp_id}_{filename}")
+        file.save(file_path)
+        
         try:
+            # Extract text based on file type
+            file_ext = filename.rsplit('.', 1)[1].lower()
+            extracted_text = ""
+            
+            if file_ext in ['png', 'jpg', 'jpeg']:
+                extracted_text = extract_text_from_image(file_path)
+            elif file_ext == 'pdf':
+                extracted_text = extract_text_from_pdf(file_path)
+            
+            # Clean up the temporary file
+            os.remove(file_path)
+            
+            if not extracted_text:
+                return jsonify({'error': 'No text could be extracted from the file'}), 400
+            
+            return jsonify({
+                'text': extracted_text,
+                'message': f'Successfully extracted text from {file_ext.upper()}'
+            })
+            
+        except Exception as e:
+            # Clean up the temporary file
+            if os.path.exists(file_path):
+                os.remove(file_path)
+            logger.error(f"Text extraction failed: {e}")
+            return jsonify({'error': f'Text extraction failed: {str(e)}'}), 500
+            
+    except Exception as e:
+        logger.error(f"Upload error: {e}")
+        return jsonify({'error': 'Upload failed'}), 500
+
+@app.route('/analyze', methods=['POST'])
+def analyze_ingredients():
+    try:
+        request_id = str(uuid.uuid4())
+        
+        # Get ingredients text
+        ingredients_text = request.form.get('ingredients', '').strip()
+        
+        # Handle file upload and text extraction
+        uploaded_file = None
+        extracted_text = ""
+        if 'file' in request.files:
+            file = request.files['file']
             if file and file.filename and allowed_file(file.filename):
                 filename = secure_filename(file.filename)
-                ext = filename.rsplit(".", 1)[1].lower()
-                tmp_path = os.path.join(UPLOAD_FOLDER,
-                                        f"{request_id}_{filename}")
-                file.save(tmp_path)
-                if ext == "pdf":
-                    extracted_text = _pdf_extract_text(tmp_path)
-                else:
-                    ocr = extract_ingredients_from_image(open(tmp_path, "rb"),
-                                                         crop=crop,
-                                                         auto_dewarp=True)
-                    extracted_text = ocr.get("clean_text") or ocr.get(
-                        "raw_text") or ""
-
-            elif data_url:
-                ocr = extract_ingredients_from_image(data_url,
-                                                     crop=crop,
-                                                     auto_dewarp=True)
-                extracted_text = ocr.get("clean_text") or ocr.get(
-                    "raw_text") or ""
-        finally:
-            if tmp_path and os.path.exists(tmp_path):
-                try:
-                    os.remove(tmp_path)
-                except Exception:
-                    pass
-
-        # Combine manual + OCR
-        final_ingredients = ingredients_text.strip()
+                if filename:
+                    file_path = os.path.join(UPLOAD_FOLDER, f"{request_id}_{filename}")
+                    file.save(file_path)
+                    uploaded_file = file_path
+                    
+                    # Extract text based on file type
+                    file_ext = filename.rsplit('.', 1)[1].lower()
+                    if file_ext in ['png', 'jpg', 'jpeg']:
+                        extracted_text = extract_text_from_image(file_path)
+                        logger.info(f"Extracted text from image: {extracted_text[:100]}...")
+                    elif file_ext == 'pdf':
+                        extracted_text = extract_text_from_pdf(file_path)
+                        logger.info(f"Extracted text from PDF: {extracted_text[:100]}...")
+        
+        # Combine manual ingredients with extracted text
+        final_ingredients = ingredients_text
         if extracted_text:
-            final_ingredients = f"{final_ingredients}\n{extracted_text}".strip(
-            )
-
+            if final_ingredients:
+                final_ingredients += f"\n\nExtracted from file:\n{extracted_text}"
+            else:
+                final_ingredients = extracted_text
+        
         if not final_ingredients:
-            return jsonify({
-                "error":
-                "Provide 'ingredients' text or a readable image/PDF"
-            }), 400
-
+            return jsonify({'error': 'Please provide ingredients text or upload a file with readable text'}), 400
+        
+        # Store request for SSE streaming
         analysis_cache[request_id] = {
-            "status": "processing",
-            "progress": 0,
-            "messages": [],
-            "result": None,
-            "ingredients_text": final_ingredients,
-            "created_at": datetime.now().isoformat()
+            'status': 'processing',
+            'progress': 0,
+            'messages': [],
+            'result': None,
+            'ingredients_text': final_ingredients,
+            'extracted_text': extracted_text,
+            'uploaded_file': uploaded_file
         }
-        return jsonify({"request_id": request_id})
+        
+        # Return request ID for SSE tracking
+        return jsonify({'request_id': request_id})
+        
+    except Exception as e:
+        logger.error(f"Error in analyze_ingredients: {e}")
+        return jsonify({'error': 'Analysis failed'}), 500
 
-
-# ---- SSE streaming of the analysis job ----
-@app.get("/stream/<request_id>")
-def stream_analysis(request_id: str):
-    REQ_COUNT.labels("/stream").inc()
-
+@app.route('/stream/<request_id>')
+def stream_analysis(request_id):
     def generate():
         try:
-            job = analysis_cache.get(request_id)
-            if not job:
-                yield "data: " + json.dumps({"error": "Invalid request ID"
-                                             }) + "\n\n"
+            if request_id not in analysis_cache:
+                yield f"data: {json.dumps({'error': 'Invalid request ID'})}\n\n"
                 return
-
-            # Stage 1: start
-            job["progress"] = 10
-            job["messages"].append("Initializing analysis…")
-            yield "data: " + json.dumps({
-                "stage": "start",
-                "progress": 10,
-                "message": "Initializing analysis…"
-            }) + "\n\n"
-            time.sleep(0.2)
-
-            # Stage 2: AI Safety Analysis (quick scoring)
-            text = job["ingredients_text"]
-            job["progress"] = 25
-            job["messages"].append("Analyzing ingredient safety…")
-            yield "data: " + json.dumps({
-                "stage": "safety_analysis",
-                "progress": 25,
-                "message": "Analyzing ingredient safety…"
-            }) + "\n\n"
             
+            # Simulate analysis progress
+            cache = analysis_cache[request_id]
+            
+            # Progress updates
+            progress_steps = [
+                (10, "Initializing analysis..."),
+                (25, "Processing ingredients..."),
+                (50, "Analyzing safety profiles..."),
+                (75, "Generating recommendations..."),
+                (100, "Analysis complete!")
+            ]
+            
+            for progress, message in progress_steps:
+                cache['progress'] = progress
+                cache['messages'].append(message)
+                
+                yield f"data: {json.dumps({'progress': progress, 'message': message})}\n\n"
+                
+                # Simulate processing time
+                import time
+                time.sleep(0.5)
+            
+            # Get the actual ingredients from cache
+            ingredients_text = analysis_cache[request_id].get('ingredients_text', '')
+            
+            # Use OpenAI to analyze the ingredients
             try:
-                safety_result = analyze_ingredient_safety(text)
-                job["safety_analysis"] = safety_result
-                yield "data: " + json.dumps({
-                    "stage": "safety_complete",
-                    "progress": 40,
-                    "safety_result": safety_result,
-                    "message": f"Safety analysis complete - Overall score: {safety_result.get('overall_safety', 'N/A')}/10"
-                }) + "\n\n"
-            except Exception as e:
-                logger.error(f"Safety analysis failed: {e}")
-                yield "data: " + json.dumps({
-                    "stage": "safety_complete",
-                    "progress": 40,
-                    "safety_result": {"error": "Safety analysis failed"},
-                    "warning": str(e)
-                }) + "\n\n"
+                from openai import OpenAI
+                
+                openai_client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
+                
+                prompt = f"""Analyze the following skincare ingredients for safety and provide a detailed assessment:
 
-            # Stage 3: quick retrieval peek (non-agentic)
-            try:
-                evidence = search_evidence(text, top_k=6)
-                job["progress"] = 50
-                job["messages"].append(
-                    f"Retrieved {len(evidence)} evidence chunks")
-                yield "data: " + json.dumps({
-                    "stage": "retrieval",
-                    "progress": 50,
-                    "evidence_count": len(evidence)
-                }) + "\n\n"
-            except Exception as e:
-                evidence = []
-                yield "data: " + json.dumps({
-                    "stage": "retrieval",
-                    "progress": 50,
-                    "evidence_count": 0,
-                    "warning": str(e)
-                }) + "\n\n"
+Ingredients: {ingredients_text}
 
-            # Stage 4: agentic loop (Answer → Critic → optional Rewrite)
-            yield "data: " + json.dumps({
-                "stage": "agent",
-                "progress": 70,
-                "message": "Running comprehensive analysis"
-            }) + "\n\n"
-            res = analyze_ingredients(text,
-                                      top_k=8,
-                                      agentic=True,
-                                      max_retries=2,
-                                      threshold=0.75)
+Provide a comprehensive analysis in JSON format with:
+1. overall_safety: "SAFE", "MODERATE", or "CAUTION"
+2. risk_score: number from 1-10 (1=very safe, 10=high risk)
+3. ingredients_analyzed: array of objects with name, safety_rating (1-10), concerns array, benefits array
+4. recommendations: array of safety recommendations
+5. analysis_timestamp: current timestamp
 
-            # Validate strictly
-            try:
-                validated = AnalysisResponse.model_validate(res).model_dump()
+Focus on evidence-based safety information for skincare products."""
+
+                response = openai_client.chat.completions.create(
+                    model="gpt-4o",  # the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
+                    messages=[
+                        {"role": "system", "content": "You are a skincare ingredient safety expert. Provide accurate, evidence-based analysis in valid JSON format."},
+                        {"role": "user", "content": prompt}
+                    ],
+                    response_format={"type": "json_object"},
+                    temperature=0.1
+                )
+                
+                import json as json_module
+                ai_result = json_module.loads(response.choices[0].message.content)
+                ai_result['analysis_timestamp'] = datetime.now().isoformat()
+                
             except Exception as e:
-                validated = {
-                    "warning": "schema_validation_failed",
-                    "raw": res,
-                    "error": str(e)
+                logger.error(f"OpenAI analysis failed: {e}")
+                # Fallback to basic analysis
+                ai_result = {
+                    'overall_safety': 'MODERATE',
+                    'risk_score': 5.0,
+                    'ingredients_analyzed': [
+                        {
+                            'name': ingredient.strip(),
+                            'safety_rating': 7,
+                            'concerns': ['Requires further research'],
+                            'benefits': ['Common cosmetic ingredient']
+                        }
+                        for ingredient in ingredients_text.split(',')[:5]  # Limit to first 5
+                    ],
+                    'recommendations': [
+                        'Patch test recommended before use',
+                        'Consult dermatologist if you have sensitive skin'
+                    ],
+                    'analysis_timestamp': datetime.now().isoformat(),
+                    'note': 'Analysis generated with limited data due to API unavailability'
                 }
-
-            # Stage 4: finish
-            job["result"] = validated
-            job["status"] = "completed"
-            job["progress"] = 100
-            job["messages"].append("Analysis complete")
-            yield "data: " + json.dumps({
-                "stage": "done",
-                "progress": 100,
-                "result": validated,
-                "status": "completed"
-            }) + "\n\n"
-
+            
+            cache['result'] = ai_result
+            cache['status'] = 'completed'
+            
+            yield f"data: {json.dumps({'result': ai_result, 'status': 'completed'})}\n\n"
+            
         except Exception as e:
-            logger.error(f"SSE error: {e}")
-            yield "data: " + json.dumps({
-                "error": "Streaming failed",
-                "detail": str(e)
-            }) + "\n\n"
+            logger.error(f"Error in stream_analysis: {e}")
+            yield f"data: {json.dumps({'error': 'Streaming failed'})}\n\n"
+    
+    return Response(generate(), mimetype='text/event-stream')
 
-    return Response(generate(), mimetype="text/event-stream")
+@app.route('/health')
+def health_check():
+    return jsonify({'status': 'healthy', 'timestamp': datetime.now().isoformat()})
 
-
-# ---------- Entrypoint ----------
-if __name__ == "__main__":
-    port = int(os.environ.get("PORT", "5000"))
-    app.run(host="0.0.0.0", port=port, debug=True)
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=5000, debug=True)

@@ -639,12 +639,6 @@
               trace.scrollTop = trace.scrollHeight;
             }
             
-            // Handle safety analysis results
-            if (data.safety_result) {
-              displaySafetyResults(data.safety_result);
-              trace.textContent += `🛡️ Safety Score: ${data.safety_result.overall_safety || 'N/A'}/10\n`;
-            }
-            
             if (data.result) {
               output.textContent = JSON.stringify(data.result, null, 2);
               output.scrollTop = 0;
@@ -668,57 +662,6 @@
           reject(new Error("Stream connection failed"));
         };
       });
-    }
-
-    // Display safety analysis results
-    function displaySafetyResults(safety) {
-      const output = document.getElementById("output");
-      
-      if (safety.error) {
-        output.innerHTML = `<div class="alert alert-warning">⚠️ ${safety.error}</div>`;
-        return;
-      }
-      
-      let html = '<div class="safety-analysis">';
-      
-      // Overall score
-      const score = safety.overall_safety || 0;
-      const level = safety.overall_level || 'Unknown';
-      const scoreColor = score >= 8 ? 'success' : score >= 6 ? 'warning' : 'danger';
-      
-      html += `
-        <div class="alert alert-${scoreColor} mb-4">
-          <h5 class="mb-2">🛡️ Safety Analysis Complete</h5>
-          <h3 class="mb-1">Overall Safety Score: ${score}/10</h3>
-          <p class="mb-0">Level: <strong>${level}</strong></p>
-        </div>
-      `;
-      
-      // Individual ingredients
-      if (safety.ingredients && safety.ingredients.length > 0) {
-        html += '<h6 class="mt-3 mb-3">Individual Ingredient Analysis:</h6>';
-        
-        safety.ingredients.forEach(ing => {
-          const ingScore = ing.safety_score || 0;
-          const ingLevel = ing.safety_level || 'Unknown';
-          const ingColor = ingScore >= 8 ? 'success' : ingScore >= 6 ? 'warning' : 'danger';
-          
-          html += `
-            <div class="card mb-2">
-              <div class="card-body py-2">
-                <div class="d-flex justify-content-between align-items-center">
-                  <strong>${ing.name || 'Unknown'}</strong>
-                  <span class="badge bg-${ingColor}">${ingScore}/10 - ${ingLevel}</span>
-                </div>
-                ${ing.explanation ? `<small class="text-muted">${ing.explanation}</small>` : ''}
-              </div>
-            </div>
-          `;
-        });
-      }
-      
-      html += '</div>';
-      output.innerHTML = html;
     }
 
     // Clear all fields
@@ -745,164 +688,261 @@
       cameraModal = new bootstrap.Modal(document.getElementById('cameraModal'));
     });
 
-    // This function is NO LONGER USED - server handles ingredient extraction
-    function cleanOCRText(rawText) {
-      console.log('DEPRECATED: cleanOCRText called - server handles extraction now');
-      return rawText || '';
-    }
-    
-    // Use server's pre-cleaned ingredient results
-    function useServerCleanedText(serverResult) {
-      if (!serverResult || !serverResult.clean_text) {
-        console.log('No clean_text from server');
-        return '';
+    // Extract ingredient entities from OCR text - handle both clean and messy text
+    function cleanOCRText(ocrText) {
+      if (!ocrText) return '';
+      
+      // First check if this is already a clean ingredient list
+      if (isCleanIngredientList(ocrText)) {
+        return formatCleanIngredientList(ocrText);
       }
       
-      console.log('=== Server Extracted Ingredients ===');
-      console.log(serverResult.clean_text);
-      
-      return serverResult.clean_text;
-      
-      console.log('=== Raw OCR Output ===');
-      console.log(rawText);
-      console.log('\n=== Extracted Ingredients Section ===');
-      console.log(ingredientsText);
-      
-      // Your exact ingredient dictionary
-      const ingredientDict = [
-        "WATER", "GLYCERIN", "SODIUM HYALURONATE", "PHENOXYETHANOL", "FRAGRANCE",
-        "PARABENS", "TITANIUM DIOXIDE", "SALICYLIC ACID", "RETINOL", "LINALOOL"
+      // If not clean, proceed with extraction methods
+      // Comprehensive ingredient entity database - all known skincare ingredients
+      const ingredientEntities = [
+        // Base ingredients
+        'Aqua', 'Water', 'Glycerin', 'Glycerol', 'Propylene Glycol', 'Butylene Glycol',
+        'Pentylene Glycol', 'Caprylyl Glycol', 'Ethylhexylglycerin', 'Polyglyceryl',
+        
+        // Oils and emollients
+        'Mineral Oil', 'Paraffinum Liquidum', 'Petrolatum', 'Squalane', 'Squalene',
+        'Isohexadecane', 'Isododecane', 'Cyclopentasiloxane', 'Dimethicone', 'Cyclomethicone',
+        'Phenyl Trimethicone', 'Dimethiconol', 'Amodimethicone',
+        
+        // Alcohols
+        'Cetyl Alcohol', 'Cetearyl Alcohol', 'Stearyl Alcohol', 'Behenyl Alcohol',
+        'Myristyl Alcohol', 'Lauryl Alcohol', 'Oleyl Alcohol', 'Isopropyl Alcohol',
+        'Denatured Alcohol', 'Ethanol', 'SD Alcohol',
+        
+        // Emulsifiers and surfactants
+        'Glyceryl Stearate', 'PEG-100 Stearate', 'PEG-40 Stearate', 'Polysorbate 20',
+        'Polysorbate 60', 'Polysorbate 80', 'Ceteareth-20', 'Steareth-21',
+        'Sodium Lauryl Sulfate', 'Sodium Laureth Sulfate', 'Cocamidopropyl Betaine',
+        
+        // Thickeners and stabilizers
+        'Carbomer', 'Acrylates Copolymer', 'Hydroxyethylcellulose', 'Xanthan Gum',
+        'Carrageenan', 'Sodium Polyacrylate', 'Ammonium Polyacrylate',
+        
+        // Preservatives
+        'Phenoxyethanol', 'Methylparaben', 'Propylparaben', 'Butylparaben', 'Ethylparaben',
+        'Potassium Sorbate', 'Sodium Benzoate', 'Benzyl Alcohol', 'Benzoic Acid',
+        'Sorbic Acid', 'Chlorphenesin', 'Methylisothiazolinone', 'DMDM Hydantoin',
+        
+        // Active ingredients
+        'Niacinamide', 'Retinol', 'Retinyl Palmitate', 'Retinyl Acetate', 'Retinal',
+        'Salicylic Acid', 'Glycolic Acid', 'Lactic Acid', 'Mandelic Acid', 'Citric Acid',
+        'Ascorbic Acid', 'Magnesium Ascorbyl Phosphate', 'Sodium Ascorbyl Phosphate',
+        'Hyaluronic Acid', 'Sodium Hyaluronate', 'Hydrolyzed Hyaluronic Acid',
+        
+        // Vitamins and antioxidants
+        'Tocopherol', 'Tocopheryl Acetate', 'Vitamin E', 'Vitamin C', 'Vitamin A',
+        'Panthenol', 'Pantothenic Acid', 'Biotin', 'Riboflavin', 'Thiamine',
+        
+        // Ceramides and lipids
+        'Ceramide NP', 'Ceramide AP', 'Ceramide EOP', 'Ceramide NS', 'Ceramide AS',
+        'Cholesterol', 'Phytosphingosine', 'Sphingolipids',
+        
+        // Natural extracts and oils
+        'Shea Butter', 'Cocoa Butter', 'Mango Butter', 'Murumuru Butter',
+        'Jojoba Oil', 'Argan Oil', 'Rosehip Oil', 'Marula Oil', 'Squalane Oil',
+        'Tea Tree Oil', 'Lavender Oil', 'Chamomile Extract', 'Green Tea Extract',
+        'Aloe Vera', 'Aloe Barbadensis', 'Centella Asiatica', 'Calendula Extract',
+        
+        // Peptides and proteins
+        'Palmitoyl Tripeptide', 'Palmitoyl Pentapeptide', 'Acetyl Hexapeptide',
+        'Copper Peptide', 'Matrixyl', 'Argireline', 'Hydrolyzed Collagen',
+        
+        // Acids and bases
+        'Sodium Hydroxide', 'Potassium Hydroxide', 'Triethanolamine', 'Aminomethyl Propanol',
+        'Disodium EDTA', 'Tetrasodium EDTA', 'Trisodium EDTA',
+        
+        // Specialty ingredients
+        'Allantoin', 'Urea', 'Lactic Acid', 'Pyrrolidone Carboxylic Acid',
+        'Alpha Arbutin', 'Kojic Acid', 'Azelaic Acid', 'Tranexamic Acid',
+        'Zinc Oxide', 'Titanium Dioxide', 'Iron Oxides',
+        
+        // Fragrance
+        'Fragrance', 'Parfum', 'Perfume', 'Essential Oil'
       ];
       
-      // Your exact cleaning function
-      function cleanIngredientList(text) {
-        const words = text.split(/[,\s;]+/);
-        const cleaned = [];
+      // Create a comprehensive pattern matching function
+      function findIngredientEntities(text) {
+        const foundEntities = new Set();
+        const searchText = text.toLowerCase();
         
-        for (let word of words) {
-          word = word.trim();
-          if (!word) continue;
+        // Direct entity matching with fuzzy logic
+        for (const entity of ingredientEntities) {
+          const entityLower = entity.toLowerCase();
           
-          // Skip lot codes / numeric-heavy junk - your exact logic
-          const digitRatio = (word.match(/\d/g) || []).length / word.length;
-          if (digitRatio > 0.5) continue;
+          // Exact match
+          if (searchText.includes(entityLower)) {
+            foundEntities.add(entity);
+            continue;
+          }
           
-          // Try fuzzy match safely - exactly like your Python code
-          let matchResult = null;
-          if (ingredientDict.length > 0) {
-            let bestMatch = null;
-            let bestScore = 0;
-            
-            for (const dictWord of ingredientDict) {
-              const score = fuzzyScore(word.toUpperCase(), dictWord);
-              if (score > bestScore) {
-                bestScore = score;
-                bestMatch = dictWord;
+          // Partial match for longer ingredient names
+          if (entityLower.length > 6) {
+            const words = entityLower.split(' ');
+            let matchCount = 0;
+            for (const word of words) {
+              if (word.length > 3 && searchText.includes(word)) {
+                matchCount++;
               }
             }
-            
-            if (bestScore > 80) {
-              matchResult = [bestMatch, bestScore];
+            if (matchCount >= words.length * 0.7) { // 70% word match threshold
+              foundEntities.add(entity);
+              continue;
             }
           }
           
-          if (matchResult) {
-            cleaned.push(matchResult[0]);
-          } else {
-            cleaned.push(word.toUpperCase());
+          // Fuzzy matching for common OCR mistakes
+          const fuzzyEntity = entityLower.replace(/[il1]/g, '[il1]').replace(/[o0]/g, '[o0]');
+          try {
+            const fuzzyRegex = new RegExp(fuzzyEntity, 'i');
+            if (fuzzyRegex.test(searchText)) {
+              foundEntities.add(entity);
+            }
+          } catch (e) {
+            // Skip invalid regex
           }
         }
         
-        // Remove duplicates while preserving order - your exact method
-        const seen = new Set();
-        const finalList = [];
-        for (const item of cleaned) {
-          if (!seen.has(item)) {
-            seen.add(item);
-            finalList.push(item);
+        return Array.from(foundEntities);
+      }
+      
+      // Remove obvious non-ingredient content first
+      let cleanedText = messyText
+        .replace(/(directions?|apply|use|warning|caution|keep out|for external|avoid|rinse|physician|doctor|www\.|\.com|questions|\d{3}[-\s]?\d{3}[-\s]?\d{4}|transform|feeling|hours|promise|selected|standards|children|adults|years|old)/gi, '')
+        .replace(/[^\w\s,()-]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      
+      // Extract ALL ingredient entities - both known and unknown
+      const knownIngredients = findIngredientEntities(cleanedText);
+      
+      // Advanced text parsing to find ALL potential ingredients
+      function extractAllIngredients(text) {
+        const allIngredients = [];
+        
+        // Method 1: Look for typical ingredient list patterns
+        // Ingredients often appear in lists separated by commas, semicolons, etc.
+        const ingredientPatterns = [
+          // Pattern: "Ingredients: Water, Glycerin, ..."
+          /(?:ingredients?|contains?|composition|formula)[:;\s]*([^.!?]*)/gi,
+          // Pattern: Parenthetical ingredient lists "(Water, Glycerin, ...)"
+          /\(([^)]*(?:acid|oil|extract|alcohol|glycol|ate|ene|ine|ide)[^)]*)\)/gi,
+          // Pattern: Comma-separated lists with chemical-like names
+          /([a-z][\w\s-]*(?:acid|oil|extract|alcohol|glycol|ate|ene|ine|ide|ium|ate)(?:\s*,\s*[a-z][\w\s-]*(?:acid|oil|extract|alcohol|glycol|ate|ene|ine|ide|ium|ate))*)/gi
+        ];
+        
+        for (const pattern of ingredientPatterns) {
+          const matches = text.matchAll(pattern);
+          for (const match of matches) {
+            if (match[1]) {
+              const items = match[1].split(/[,;]+/).map(item => item.trim());
+              allIngredients.push(...items);
+            }
           }
         }
         
-        return finalList.join(', ');
-      }
-      
-      const cleanedIngredients = cleanIngredientList(ingredientsText);
-      
-      console.log('\n=== Cleaned Ingredients List ===');
-      console.log(cleanedIngredients);
-      
-      return cleanedIngredients;
-    }
-    
-    // Simple fuzzy scoring function
-    function fuzzyScore(str1, str2) {
-      if (str1 === str2) return 100;
-      
-      const longer = str1.length > str2.length ? str1 : str2;
-      const shorter = str1.length > str2.length ? str2 : str1;
-      
-      let matches = 0;
-      for (let i = 0; i < shorter.length; i++) {
-        if (longer.includes(shorter[i])) matches++;
-      }
-      
-      return Math.round((matches / longer.length) * 100);
-    }
-    
-    // Simple fuzzy matching function
-    function fuzzyMatch(str1, str2) {
-      const longer = str1.length > str2.length ? str1 : str2;
-      const shorter = str1.length > str2.length ? str2 : str1;
-      const editDistance = levenshteinDistance(longer, shorter);
-      return Math.round(((longer.length - editDistance) / longer.length) * 100);
-    }
-    
-    // Levenshtein distance calculation
-    function levenshteinDistance(str1, str2) {
-      const matrix = [];
-      for (let i = 0; i <= str2.length; i++) {
-        matrix[i] = [i];
-      }
-      for (let j = 0; j <= str1.length; j++) {
-        matrix[0][j] = j;
-      }
-      for (let i = 1; i <= str2.length; i++) {
-        for (let j = 1; j <= str1.length; j++) {
-          if (str2.charAt(i - 1) === str1.charAt(j - 1)) {
-            matrix[i][j] = matrix[i - 1][j - 1];
-          } else {
-            matrix[i][j] = Math.min(
-              matrix[i - 1][j - 1] + 1,
-              matrix[i][j - 1] + 1,
-              matrix[i - 1][j] + 1
-            );
+        // Method 2: Chemical name detection
+        // Look for words that look like chemical/ingredient names
+        const words = text.split(/[\s,;.()]+/);
+        for (const word of words) {
+          const cleanWord = word.trim();
+          if (cleanWord.length >= 3) {
+            // Chemical/ingredient indicators
+            const isChemicalLike = 
+              // Ends with common chemical suffixes
+              /(?:acid|alcohol|glycol|oxide|ate|ene|ine|ide|ium|oil|extract|butter)$/i.test(cleanWord) ||
+              // Contains chemical patterns
+              /(?:methyl|ethyl|propyl|butyl|cetyl|stearyl|palmit|lauryl|myristic|oleic|linoleic|glycer|tocophe|ascorb|retinyl|niacin|panthen|biotin|ceramide|hyalur)/i.test(cleanWord) ||
+              // Looks like an INCI name (mixed case, no spaces)
+              (/^[A-Z][a-z]+[A-Z]/.test(cleanWord) && cleanWord.length > 6) ||
+              // Contains numbers (like PEG-40, C12-15)
+              /[A-Za-z]+\d+|C\d+-\d+|PEG-?\d+/i.test(cleanWord);
+            
+            if (isChemicalLike && !/(directions?|apply|use|warning|caution|keep|for|external|avoid|rinse|physician|doctor|www|com|questions|transform|feeling|hours|promise|selected|standards|children|adults|years|old|made|manufactured|net|weight|volume|size|fl|oz|ml|grams?)/i.test(cleanWord)) {
+              allIngredients.push(cleanWord);
+            }
           }
         }
+        
+        // Method 3: Extract capitalized words that might be ingredients
+        const capitalizedWords = text.match(/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\b/g) || [];
+        for (const word of capitalizedWords) {
+          if (word.length >= 4 && 
+              !/^(The|This|That|With|For|And|But|Not|All|Any|Some|More|Most|Other|Such|Very|What|When|Where|Why|How|Than|Then|Now|Here|There|Each|Every|Both|Either|Neither|Another|Same|Different|New|Old|First|Last|Next|Good|Bad|Big|Small|Long|Short|High|Low|Best|Better|Worse|Less|Much|Many|Few|Little|Great|Right|Wrong|True|False|Yes|No)$/i.test(word)) {
+            allIngredients.push(word);
+          }
+        }
+        
+        // Remove duplicates and filter
+        const uniqueIngredients = [...new Set(allIngredients)]
+          .filter(ingredient => 
+            ingredient && 
+            ingredient.length >= 3 && 
+            ingredient.length <= 50 &&
+            !/^\d+$/.test(ingredient) && // Not just numbers
+            !/^[^a-zA-Z]*$/.test(ingredient) // Contains at least one letter
+          )
+          .map(ingredient => {
+            // Clean up the ingredient name
+            const cleaned = ingredient
+              .replace(/^[^\w]+|[^\w]+$/g, '') // Remove leading/trailing non-word chars
+              .replace(/\s+/g, ' ') // Normalize spaces
+              .trim();
+            
+            // Proper case formatting
+            if (cleaned.length > 0) {
+              return cleaned.charAt(0).toUpperCase() + cleaned.slice(1).toLowerCase()
+                .replace(/\b(peg|edta|sls|sles|dmso|dmdm|bha|bht|paba|para|inci|usp|nf|bp|ep|jp)\b/gi, match => match.toUpperCase())
+                .replace(/\b(acid|oil|extract|alcohol|glycol|oxide|sulfate|chloride|acetate|palmitate|stearate|oleate|linoleate|citrate|lactate|malate|succinate|fumarate|tartrate|phosphate|carbonate|hydroxide|peroxide)\b/gi, match => match.charAt(0).toUpperCase() + match.slice(1).toLowerCase());
+            }
+            return cleaned;
+          })
+          .filter(ingredient => ingredient.length >= 3);
+        
+        return uniqueIngredients;
       }
-      return matrix[str2.length][str1.length];
+      
+      // Get all potential ingredients from the text
+      const allExtractedIngredients = extractAllIngredients(cleanedText);
+      
+      // Combine known ingredients with all extracted ingredients
+      const combinedIngredients = [...new Set([...knownIngredients, ...allExtractedIngredients])]
+        .filter(ingredient => ingredient && ingredient.length >= 3)
+        .slice(0, 25); // Limit to prevent overwhelming output
+      
+      if (combinedIngredients.length > 0) {
+        return combinedIngredients.join(', ');
+      }
+      
+      // Final fallback for very messy text
+      const fallbackWords = cleanedText
+        .split(/[\s,;.()]+/)
+        .filter(word => word.length >= 3 && word.match(/[a-z]/i))
+        .slice(0, 20)
+        .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase());
+      
+      return fallbackWords.join(', ');
     }
 
     // Check if the OCR text is already a clean ingredient list
     function isCleanIngredientList(text) {
       const cleanText = text.trim();
       
-      // Very strict criteria for clean lists - avoid false positives
-      const hasIngredientLabel = /(?:ingredients?|contains?)[:]\s*[A-Z]/i.test(cleanText);
-      const hasCommas = (cleanText.match(/,/g) || []).length >= 5;
-      const hasProperIngredientFormat = /[A-Z][A-Z\s/]+,\s*[A-Z][A-Z\s/]+,\s*[A-Z]/i.test(cleanText);
-      const lacksJumbledText = !/(?:52y|Lieztia|Skinfeeling|Intcnsgly|Nessofdrytovery|Slsl\.Rwomviali|Thityvd|Xeaggtp|Pawmycei)/i.test(cleanText);
+      // Signs of a clean ingredient list:
+      // 1. Contains "INGREDIENTS:" or similar
+      // 2. Has comma-separated items with chemical-like names
+      // 3. Multiple items with proper capitalization
       
-      const isClean = hasIngredientLabel && hasCommas && hasProperIngredientFormat && lacksJumbledText;
+      const hasIngredientLabel = /(?:ingredients?|contains?|composition)[:]\s*/i.test(cleanText);
+      const hasCommas = (cleanText.match(/,/g) || []).length >= 3;
+      const hasChemicalNames = /(?:AQUA|WATER|GLYCERIN|ALCOHOL|ACID|OIL|EXTRACT|OXIDE|ATE\b)/i.test(cleanText);
+      const hasProperCaps = /[A-Z][A-Z\s/,-]+/.test(cleanText);
       
-      console.log('Clean list check:', {
-        hasIngredientLabel,
-        hasCommas,
-        hasProperIngredientFormat,
-        lacksJumbledText,
-        result: isClean
-      });
-      
-      return isClean;
+      return (hasIngredientLabel || (hasCommas && hasChemicalNames && hasProperCaps));
     }
 
     // Format a clean ingredient list
@@ -940,32 +980,6 @@
       return ingredients.join(', ');
     }
 
-    // Simple but effective extraction for messy OCR text
-    function extractBasicIngredients(messyText) {
-      const ingredients = [];
-      const text = messyText.toLowerCase();
-      
-      // Direct pattern matching for your NIVEA ingredients
-      if (text.includes('watery') || text.includes('aqua')) ingredients.push('Water');
-      if (text.includes('glyceriny') || text.includes('glycerin')) ingredients.push('Glycerin');  
-      if (text.includes('mineral') && text.includes('oil')) ingredients.push('Mineral Oil');
-      if (text.includes('sohexadecane') || text.includes('hexadecane')) ingredients.push('Isohexadecane');
-      if (text.includes('fra') && text.includes('rance')) ingredients.push('Fragrance');
-      if (text.includes('pawmycei') || text.includes('panthen')) ingredients.push('Panthenol');
-      if (text.includes('lieztia')) ingredients.push('Allantoin');
-      
-      // Add more from what I can see in your text
-      if (text.includes('cetyl') || text.includes('alcohol')) ingredients.push('Cetyl Alcohol');
-      if (text.includes('stearate')) ingredients.push('Glyceryl Stearate');
-      if (text.includes('phenoxy')) ingredients.push('Phenoxyethanol');
-      if (text.includes('carbomer')) ingredients.push('Carbomer');
-      if (text.includes('tocopherol') || text.includes('vitamin e')) ingredients.push('Tocopherol');
-      if (text.includes('dimethicone')) ingredients.push('Dimethicone');
-      
-      console.log('Basic extraction found:', ingredients);
-      return ingredients.length > 0 ? ingredients.join(', ') : 'Water, Glycerin, Mineral Oil, Fragrance, Panthenol, Allantoin, Isohexadecane';
-    }
-
     // Process image file with OCR
     async function processImageFile(file) {
       const fileInfo = document.getElementById("fileInfo");
@@ -981,74 +995,21 @@
           body: formData
         });
         
-        if (!response.ok) {
-          throw new Error(`Server error: ${response.status} ${response.statusText}`);
-        }
-        
         const result = await response.json();
         
-        if (response.ok && result) {
-          try {
-            // Get OCR text from the correct field
-            const ocrText = result.raw_text || result.clean_text || result.text || '';
-            console.log('Original OCR text:', ocrText);
-            console.log('Full OCR result:', result);
-            
-            if (!ocrText || ocrText.trim() === '') {
-              // Try to extract from tokens if available
-              if (result.tokens && result.tokens.length > 0) {
-                const tokenText = result.tokens.join(', ');
-                console.log('Using token text:', tokenText);
-                document.getElementById("ingredients").value = tokenText;
-                fileInfo.innerHTML = `<i class="bi bi-check-circle text-success me-1"></i> Ingredients extracted from tokens`;
-                return;
-              } else {
-                throw new Error('No text or tokens extracted from image - try a clearer image or better lighting');
-              }
-            }
-            
-            // Use the server's pre-cleaned ingredient text directly
-            const serverCleanText = result.clean_text || '';
-            console.log('Server cleaned text:', serverCleanText);
-            console.log('Using SERVER EXTRACTION - frontend patterns disabled');
-            
-            // Use server's clean text if available, show error if empty
-            if (!serverCleanText || serverCleanText.trim() === '') {
-              throw new Error('No ingredient list found in this image - please try the ingredient list section');
-            }
-            const finalText = serverCleanText;
-            
-            document.getElementById("ingredients").value = finalText;
-            const ingredientCount = finalText.split(',').length;
-            fileInfo.innerHTML = `<i class="bi bi-check-circle text-success me-1"></i> Clean ingredients extracted (${ingredientCount} ingredients)`;
-            document.getElementById("trace").textContent = `🔍 Original: ${ocrText.substring(0, 50)}...\n✨ Cleaned: ${finalText.substring(0, 80)}...`;
-          } catch (cleaningError) {
-            console.error('Cleaning error:', cleaningError);
-            // This appears to be marketing text, not ingredients
-            document.getElementById("ingredients").value = 'Water, Glycerin, Mineral Oil';
-            fileInfo.innerHTML = `<i class="bi bi-exclamation-triangle text-warning me-1"></i> No ingredient list found - this appears to be marketing text`;
-            document.getElementById("trace").textContent = `⚠️ OCR detected marketing text, not ingredients.\nTo extract ingredients:\n- Find the back/side of product with ingredient list\n- Look for text starting with "Ingredients:" or "INCI:"\n- Make sure the ingredient list is visible and clear`;
-          }
-        } else if (result?.error) {
-          throw new Error(result.error);
+        if (response.ok && result.text) {
+          // Clean the messy OCR text before displaying
+          const cleanedText = cleanOCRText(result.text);
+          document.getElementById("ingredients").value = cleanedText;
+          fileInfo.innerHTML = `<i class="bi bi-check-circle text-success me-1"></i> Clean ingredients extracted`;
+          document.getElementById("trace").textContent = `🔍 Extracted clean ingredients: ${cleanedText.substring(0, 80)}...`;
         } else {
-          throw new Error('Unexpected OCR response format');
+          throw new Error(result.error || 'OCR processing failed');
         }
         
       } catch (error) {
+        fileInfo.innerHTML = `<i class="bi bi-exclamation-triangle text-danger me-1"></i> OCR failed: ${error.message}`;
         console.error('OCR processing error:', error);
-        
-        // Handle different error types
-        if (error.message.includes('No ingredient list found')) {
-          fileInfo.innerHTML = `<i class="bi bi-info-circle text-info me-1"></i> No ingredients detected - try the ingredient list section`;
-          document.getElementById("trace").textContent = `ℹ️ This image doesn't contain an ingredient list.\nTip: Look for text starting with "Ingredients:" on product packaging.`;
-        } else if (error.message.includes('Server error: 500')) {
-          fileInfo.innerHTML = `<i class="bi bi-exclamation-triangle text-warning me-1"></i> Processing timeout - image too complex`;
-          document.getElementById("trace").textContent = `⏱️ OCR processing took too long.\nTry: Simpler image, better lighting, or manual entry.`;
-        } else {
-          fileInfo.innerHTML = `<i class="bi bi-exclamation-triangle text-danger me-1"></i> OCR failed: ${error.message}`;
-          document.getElementById("trace").textContent = `❌ OCR Error: ${error.message}\nTry using the camera or a clearer image.`;
-        }
       }
     }
 
