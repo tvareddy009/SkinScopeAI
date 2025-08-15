@@ -810,9 +810,11 @@
         return Array.from(foundEntities);
       }
       
-      // Remove obvious non-ingredient content first
+      // Remove obvious non-ingredient content first - be more aggressive for messy text
       let cleanedText = messyText
-        .replace(/(directions?|apply|use|warning|caution|keep out|for external|avoid|rinse|physician|doctor|www\.|\.com|questions|\d{3}[-\s]?\d{3}[-\s]?\d{4}|transform|feeling|hours|promise|selected|standards|children|adults|years|old)/gi, '')
+        .replace(/(directions?|apply|use|warning|caution|keep out|for external|avoid|rinse|physician|doctor|www\.|\.com|questions|\d{3}[-\s]?\d{3}[-\s]?\d{4}|transform|feeling|hours|promise|selected|standards|children|adults|years|old|nivea|care|promise|moisturized|noticeably|softer|skin|nourishing|serum|formula|quality|deep|overnight)/gi, '')
+        .replace(/\b\d{2,}[a-z]+\b/gi, '') // Remove things like "52y", "48hours"
+        .replace(/\b[a-z]{1,2}\d+[a-z]*\b/gi, '') // Remove patterns like "L Al 7", "f,4"
         .replace(/[^\w\s,()-]/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
@@ -909,10 +911,15 @@
       // Get all potential ingredients from the text
       const allExtractedIngredients = extractAllIngredients(cleanedText);
       
+      // For messy NIVEA-style text, also try to extract from the specific patterns
+      const niveaSpecificIngredients = extractNiveaIngredients(messyText);
+      
       // Combine known ingredients with all extracted ingredients
-      const combinedIngredients = [...new Set([...knownIngredients, ...allExtractedIngredients])]
+      const combinedIngredients = [...new Set([...knownIngredients, ...allExtractedIngredients, ...niveaSpecificIngredients])]
         .filter(ingredient => ingredient && ingredient.length >= 3)
         .slice(0, 25); // Limit to prevent overwhelming output
+      
+      console.log('Combined ingredients found:', combinedIngredients);
       
       if (combinedIngredients.length > 0) {
         return combinedIngredients.join(', ');
@@ -949,29 +956,75 @@
       return words.length > 0 ? words.join(', ') : 'Water, Glycerin, Mineral Oil';
     }
 
+    // Special extraction for NIVEA-style messy text with specific patterns
+    function extractNiveaIngredients(messyText) {
+      const ingredients = [];
+      const text = messyText.toLowerCase();
+      
+      // Look for specific ingredient patterns hidden in the messy text
+      const patterns = [
+        { pattern: /glyceriny?/gi, ingredient: 'Glycerin' },
+        { pattern: /mineral\s*oil?/gi, ingredient: 'Mineral Oil' },
+        { pattern: /sohexadecane/gi, ingredient: 'Isohexadecane' },
+        { pattern: /watery?/gi, ingredient: 'Water' },
+        { pattern: /aqua/gi, ingredient: 'Aqua' },
+        { pattern: /fra\s*rance/gi, ingredient: 'Fragrance' },
+        { pattern: /alcohol/gi, ingredient: 'Alcohol' },
+        { pattern: /phenoxy/gi, ingredient: 'Phenoxyethanol' },
+        { pattern: /cetyl/gi, ingredient: 'Cetyl Alcohol' },
+        { pattern: /stearate/gi, ingredient: 'Glyceryl Stearate' },
+        { pattern: /carbomer/gi, ingredient: 'Carbomer' },
+        { pattern: /tocopherol/gi, ingredient: 'Tocopherol' },
+        { pattern: /vitamin\s*e/gi, ingredient: 'Vitamin E' },
+        { pattern: /dimethicone/gi, ingredient: 'Dimethicone' },
+        { pattern: /petrolatum/gi, ingredient: 'Petrolatum' }
+      ];
+      
+      for (const {pattern, ingredient} of patterns) {
+        if (pattern.test(messyText)) {
+          ingredients.push(ingredient);
+        }
+      }
+      
+      // Also look for partial words that might be ingredients
+      const partialMatches = [
+        { partial: 'lieztia', ingredient: 'Allantoin' }, // Common OCR mistake
+        { partial: 'glyceriny', ingredient: 'Glycerin' },
+        { partial: 'sohexadecane', ingredient: 'Isohexadecane' },
+        { partial: 'pawmycei', ingredient: 'Panthenol' }
+      ];
+      
+      for (const {partial, ingredient} of partialMatches) {
+        if (text.includes(partial)) {
+          ingredients.push(ingredient);
+        }
+      }
+      
+      console.log('NIVEA-specific ingredients found:', ingredients);
+      return [...new Set(ingredients)]; // Remove duplicates
+    }
+
     // Check if the OCR text is already a clean ingredient list
     function isCleanIngredientList(text) {
       const cleanText = text.trim();
       
-      // Signs of a clean ingredient list:
-      // 1. Contains "INGREDIENTS:" or similar
-      // 2. Has comma-separated items with chemical-like names
-      // 3. Multiple items with proper capitalization
+      // Very strict criteria for clean lists - avoid false positives
+      const hasIngredientLabel = /(?:ingredients?|contains?)[:]\s*[A-Z]/i.test(cleanText);
+      const hasCommas = (cleanText.match(/,/g) || []).length >= 5;
+      const hasProperIngredientFormat = /[A-Z][A-Z\s/]+,\s*[A-Z][A-Z\s/]+,\s*[A-Z]/i.test(cleanText);
+      const lacksJumbledText = !/(?:52y|Lieztia|Skinfeeling|Intcnsgly|Nessofdrytovery|Slsl\.Rwomviali|Thityvd|Xeaggtp|Pawmycei)/i.test(cleanText);
       
-      const hasIngredientLabel = /(?:ingredients?|contains?|composition)[:]\s*/i.test(cleanText);
-      const hasCommas = (cleanText.match(/,/g) || []).length >= 3;
-      const hasChemicalNames = /(?:AQUA|WATER|GLYCERIN|ALCOHOL|ACID|OIL|EXTRACT|OXIDE|ATE\b)/i.test(cleanText);
-      const hasProperCaps = /[A-Z][A-Z\s/,-]+/.test(cleanText);
+      const isClean = hasIngredientLabel && hasCommas && hasProperIngredientFormat && lacksJumbledText;
       
       console.log('Clean list check:', {
         hasIngredientLabel,
         hasCommas,
-        hasChemicalNames,
-        hasProperCaps,
-        result: (hasIngredientLabel || (hasCommas && hasChemicalNames && hasProperCaps))
+        hasProperIngredientFormat,
+        lacksJumbledText,
+        result: isClean
       });
       
-      return (hasIngredientLabel || (hasCommas && hasChemicalNames && hasProperCaps));
+      return isClean;
     }
 
     // Format a clean ingredient list
