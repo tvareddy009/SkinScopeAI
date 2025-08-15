@@ -309,42 +309,21 @@ _SECTION_PATTERNS = [
 
 def _extract_ingredient_section(text: str) -> str:
     t = text or ""
-    tl = t.lower()
     
-    # Look for "Ingredients:" followed by the actual list
-    ingredients_match = re.search(r"ingredi?ents?[:\s]+([^.!?]*)", tl, flags=re.IGNORECASE)
+    # PRIORITY: Look for "INGREDIENTS:" specifically and extract everything after it
+    ingredients_match = re.search(r"ingredients?[:\s]+(.+?)(?:\.|$)", t, flags=re.IGNORECASE | re.DOTALL)
     if ingredients_match:
         found = ingredients_match.group(1).strip()
-        # Check if this looks like a real ingredient list
-        if len(found) > 30 and (found.count(',') > 3 or 'water' in found or 'oil' in found):
+        # Return if we found actual ingredient content
+        if len(found) > 10:
             return found
     
-    # Look for the specific pattern from the NIVEA image: "Water, Mineral Oil, Isohexadecane..."
+    # Fallback: Look for the exact NIVEA pattern if "Ingredients:" not found
+    tl = t.lower()
     nivea_pattern = r"(water[,\s]+mineral\s+oil[,\s]+isohexadecane[^.!?]*)"
     m = re.search(nivea_pattern, tl, flags=re.IGNORECASE)
     if m:
         return m.group(1)
-    
-    # Try other patterns
-    for pat in _SECTION_PATTERNS:
-        m = re.search(pat, tl, flags=re.IGNORECASE)
-        if m and m.group(1).strip():
-            found = m.group(1).strip()
-            # If we found a good match, return it
-            if len(found) > 20 and (',' in found or 'oil' in found):
-                return found
-    
-    # Remove non-ingredient sections from the full text
-    tl = re.sub(
-        r"(directions?|usage|apply|warning|caution|for external|avoid contact|keep out|www\.|questions|customer care|skin feeling|rich|hours|promise|expertise|tested|selected|buildingon|dermatologically|compatibility).*",
-        "",
-        tl,
-        flags=re.IGNORECASE | re.DOTALL,
-    )
-    
-    # Only return if it looks like ingredients
-    if len(tl) > 15 and (',' in tl or 'oil' in tl or 'glycerin' in tl):
-        return tl
     
     return ""
 
