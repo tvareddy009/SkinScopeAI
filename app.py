@@ -279,7 +279,36 @@ Focus on evidence-based safety information."""}
                         break
                         
                 if ai_result is None:
-                    ai_result = run_lightweight_agentic()
+                    # Call the function directly to get result
+                    import time
+                    from openai import OpenAI
+                    openai_client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
+                    
+                    response = openai_client.chat.completions.create(
+                        model="gpt-4o",
+                        messages=[
+                            {"role": "system", "content": "You are a skincare safety expert. Analyze ingredients and provide comprehensive safety assessment in JSON format."},
+                            {"role": "user", "content": f"""
+Analyze these skincare ingredients: {ingredients_text}
+
+Return JSON with:
+1. overall_safety: "SAFE", "MODERATE", or "CAUTION"  
+2. risk_score: 1-10 (1=very safe, 10=high risk)
+3. ingredients_analyzed: array with name, safety_rating (1-10), concerns[], benefits[]
+4. recommendations: safety recommendations array
+5. analysis_timestamp: current timestamp
+
+Focus on evidence-based safety information."""}
+                        ],
+                        response_format={"type": "json_object"},
+                        temperature=0.1
+                    )
+                    
+                    import json as json_module
+                    ai_result = json_module.loads(response.choices[0].message.content)
+                    ai_result['analysis_timestamp'] = datetime.now().isoformat()
+                    ai_result['agentic_workflow'] = True
+                    ai_result['iterations'] = 1
                 
             except Exception as e:
                 logger.error(f"Analysis failed: {e}")
