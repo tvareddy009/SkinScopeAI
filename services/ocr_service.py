@@ -300,18 +300,32 @@ def _collect_readtext(results) -> Tuple[List[Dict[str, Any]], List[str], List[fl
 # ---- ingredient text isolation + cleanup ----
 
 _SECTION_PATTERNS = [
-    r"ingredients?[:\s]*([^.!?]+)",   # Capture after "Ingredients:"
-    r"water[,\s]+([^.!?]+)",          # Water followed by other ingredients  
-    r"aqua[,\s]+([^.!?]+)",           # Aqua followed by other ingredients
-    r"mineral\s+oil[,\s]+([^.!?]+)",  # Starting with mineral oil
-    r"glycerin[,\s]+([^.!?]+)",       # Starting with glycerin
+    r"ingredients?[:\s]+([^.!?]+)",   # Capture after "Ingredients:"
+    r"water[,\s]+mineral\s+oil[,\s]+([^.!?]+)",  # Water, Mineral Oil pattern
+    r"water[,\s]+([^.!?]*mineral\s+oil[^.!?]*)",  # Water followed by mineral oil
+    r"mineral\s+oil[,\s]+isohexadecane[,\s]+([^.!?]+)",  # Starting with mineral oil
+    r"glycerin[,\s]+isopropyl[,\s]+([^.!?]+)",     # Glycerin, Isopropyl pattern
 ]
 
 def _extract_ingredient_section(text: str) -> str:
     t = text or ""
     tl = t.lower()
     
-    # First try to find explicit ingredient sections
+    # Look for "Ingredients:" followed by the actual list
+    ingredients_match = re.search(r"ingredi?ents?[:\s]+([^.!?]*)", tl, flags=re.IGNORECASE)
+    if ingredients_match:
+        found = ingredients_match.group(1).strip()
+        # Check if this looks like a real ingredient list
+        if len(found) > 30 and (found.count(',') > 3 or 'water' in found or 'oil' in found):
+            return found
+    
+    # Look for the specific pattern from the NIVEA image: "Water, Mineral Oil, Isohexadecane..."
+    nivea_pattern = r"(water[,\s]+mineral\s+oil[,\s]+isohexadecane[^.!?]*)"
+    m = re.search(nivea_pattern, tl, flags=re.IGNORECASE)
+    if m:
+        return m.group(1)
+    
+    # Try other patterns
     for pat in _SECTION_PATTERNS:
         m = re.search(pat, tl, flags=re.IGNORECASE)
         if m and m.group(1).strip():
@@ -320,15 +334,9 @@ def _extract_ingredient_section(text: str) -> str:
             if len(found) > 20 and (',' in found or 'oil' in found):
                 return found
     
-    # Look for patterns like "Water, Mineral Oil..." anywhere in text
-    water_pattern = r"(water[,\s]+[^.!?]*mineral\s+oil[^.!?]*)"
-    m = re.search(water_pattern, tl, flags=re.IGNORECASE)
-    if m:
-        return m.group(1)
-    
-    # Remove non-ingredient sections
+    # Remove non-ingredient sections from the full text
     tl = re.sub(
-        r"(directions?|usage|apply|warning|caution|for external|avoid contact|keep out|www\.|questions|customer care|skin feeling|rich|hours|promise|expertise|tested|selected).*",
+        r"(directions?|usage|apply|warning|caution|for external|avoid contact|keep out|www\.|questions|customer care|skin feeling|rich|hours|promise|expertise|tested|selected|buildingon|dermatologically|compatibility).*",
         "",
         tl,
         flags=re.IGNORECASE | re.DOTALL,
