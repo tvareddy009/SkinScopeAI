@@ -688,43 +688,23 @@
       cameraModal = new bootstrap.Modal(document.getElementById('cameraModal'));
     });
 
-    // Extract ACTUAL ingredients from OCR text - ignore marketing text
+    // This function is NO LONGER USED - server handles ingredient extraction
     function cleanOCRText(rawText) {
-      if (!rawText || rawText.trim() === '') {
-        console.log('Empty text provided to cleanOCRText');
+      console.log('DEPRECATED: cleanOCRText called - server handles extraction now');
+      return rawText || '';
+    }
+    
+    // Use server's pre-cleaned ingredient results
+    function useServerCleanedText(serverResult) {
+      if (!serverResult || !serverResult.clean_text) {
+        console.log('No clean_text from server');
         return '';
       }
       
-      // Step 1: Look for actual ingredient list patterns first
-      const ingredientPatterns = [
-        /(INGREDIENTS?|Ingredients?)[:\-]?\s*([^.!?]*)/i,
-        /water[,\s].*(?:mineral|oil|glycerin|alcohol)/i,  // Water-based lists
-        /aqua[,\s].*(?:glycerin|alcohol|oil)/i,
-        /paraffinum[,\s]/i,
-        /mineral\s*oil[,\s]/i
-      ];
+      console.log('=== Server Extracted Ingredients ===');
+      console.log(serverResult.clean_text);
       
-      let ingredientsText = '';
-      
-      // Try each pattern to find ingredient list
-      for (const pattern of ingredientPatterns) {
-        const match = rawText.match(pattern);
-        if (match) {
-          if (match[2]) {
-            ingredientsText = match[2]; // Extract the part after "Ingredients:"
-          } else {
-            ingredientsText = match[0]; // Use the whole match
-          }
-          console.log('Found ingredient pattern:', pattern, 'Text:', ingredientsText);
-          break;
-        }
-      }
-      
-      // If no clear ingredient list found, this is marketing text - return empty
-      if (!ingredientsText || ingredientsText.length < 10) {
-        console.log('No ingredient list found - appears to be marketing text');
-        return '';
-      }
+      return serverResult.clean_text;
       
       console.log('=== Raw OCR Output ===');
       console.log(rawText);
@@ -969,12 +949,12 @@
               }
             }
             
-            // Clean the messy OCR text using your algorithm
-            const cleanedText = cleanOCRText(ocrText);
-            console.log('Cleaned text:', cleanedText);
+            // Use the server's pre-cleaned ingredient text directly
+            const serverCleanText = result.clean_text || '';
+            console.log('Server cleaned text:', serverCleanText);
             
-            // Ensure we have some ingredients
-            const finalText = cleanedText || 'Water, Glycerin, Mineral Oil';
+            // Use server's clean text if available, otherwise fallback
+            const finalText = serverCleanText || 'Water, Glycerin, Mineral Oil';
             
             document.getElementById("ingredients").value = finalText;
             const ingredientCount = finalText.split(',').length;
