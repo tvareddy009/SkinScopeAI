@@ -711,14 +711,14 @@
       const safetyColor = result.overall_safety === 'SAFE' ? '#28a745' : 
                          result.overall_safety === 'MODERATE' ? '#ffc107' : '#dc3545';
       
-      formattedOutput += `🔍 SKINCARE ANALYSIS RESULTS\n\n`;
-      formattedOutput += `📊 Overall Safety: ${result.overall_safety || 'Unknown'}\n`;
-      formattedOutput += `⚡ Risk Score: ${result.risk_score || 'N/A'}/10\n`;
-      formattedOutput += `📅 Analyzed: ${new Date().toLocaleString()}\n\n`;
+      formattedOutput += `SKINCARE ANALYSIS RESULTS\n\n`;
+      formattedOutput += `Overall Safety: ${result.overall_safety || 'Unknown'}\n`;
+      formattedOutput += `Risk Score: ${result.risk_score || 'N/A'}/10\n`;
+      formattedOutput += `Analyzed: ${new Date().toLocaleString()}\n\n`;
       
       // Ingredient Analysis
       if (result.ingredients_analyzed && Array.isArray(result.ingredients_analyzed)) {
-        formattedOutput += `📋 INGREDIENT BREAKDOWN (${result.ingredients_analyzed.length} ingredients)\n\n`;
+        formattedOutput += `INGREDIENT BREAKDOWN (${result.ingredients_analyzed.length} ingredients)\n\n`;
         
         // Group ingredients by safety rating
         const safeIngredients = result.ingredients_analyzed.filter(ing => ing.safety_rating <= 2);
@@ -726,7 +726,7 @@
         const cautionIngredients = result.ingredients_analyzed.filter(ing => ing.safety_rating > 5);
         
         if (safeIngredients.length > 0) {
-          formattedOutput += `✅ SAFE INGREDIENTS (${safeIngredients.length})\n`;
+          formattedOutput += `🟢 SAFE INGREDIENTS (${safeIngredients.length})\n`;
           safeIngredients.forEach(ingredient => {
             formattedOutput += `• ${ingredient.name} - Rating: ${ingredient.safety_rating}/10\n`;
             if (ingredient.benefits && ingredient.benefits.length > 0) {
@@ -737,7 +737,7 @@
         }
         
         if (moderateIngredients.length > 0) {
-          formattedOutput += `⚠️ MODERATE RISK INGREDIENTS (${moderateIngredients.length})\n`;
+          formattedOutput += `🟡 MODERATE RISK INGREDIENTS (${moderateIngredients.length})\n`;
           moderateIngredients.forEach(ingredient => {
             formattedOutput += `• ${ingredient.name} - Rating: ${ingredient.safety_rating}/10\n`;
             if (ingredient.concerns && ingredient.concerns.length > 0) {
@@ -751,11 +751,11 @@
         }
         
         if (cautionIngredients.length > 0) {
-          formattedOutput += `🚨 HIGH RISK INGREDIENTS (${cautionIngredients.length})\n`;
+          formattedOutput += `🔴 HIGH RISK INGREDIENTS (${cautionIngredients.length})\n`;
           cautionIngredients.forEach(ingredient => {
             formattedOutput += `• ${ingredient.name} - Rating: ${ingredient.safety_rating}/10\n`;
             if (ingredient.concerns && ingredient.concerns.length > 0) {
-              formattedOutput += `  ⚠️ Concerns: ${ingredient.concerns.join(', ')}\n`;
+              formattedOutput += `  Concerns: ${ingredient.concerns.join(', ')}\n`;
             }
             if (ingredient.benefits && ingredient.benefits.length > 0) {
               formattedOutput += `  Benefits: ${ingredient.benefits.join(', ')}\n`;
@@ -767,7 +767,7 @@
       
       // Recommendations
       if (result.recommendations && Array.isArray(result.recommendations) && result.recommendations.length > 0) {
-        formattedOutput += `💡 SAFETY RECOMMENDATIONS\n\n`;
+        formattedOutput += `SAFETY RECOMMENDATIONS\n\n`;
         result.recommendations.forEach((recommendation, index) => {
           formattedOutput += `${index + 1}. ${recommendation}\n`;
         });
@@ -775,7 +775,7 @@
       }
       
       // Summary
-      formattedOutput += `📝 SUMMARY\n`;
+      formattedOutput += `SUMMARY\n`;
       formattedOutput += `This product has been analyzed for ingredient safety. `;
       if (result.overall_safety === 'SAFE') {
         formattedOutput += `The ingredients are generally considered safe for most users.`;
