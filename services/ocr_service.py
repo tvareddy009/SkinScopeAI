@@ -87,27 +87,36 @@ def extract_ingredients_from_image(file_or_dataurl, crop: Optional[Union[str, Di
     avg_conf = float(np.mean(confs)) if confs else 0.0
     h, w = img_bgr.shape[:2]
     
-    # Convert boxes to JSON-serializable format
-    json_boxes = []
-    for box in boxes:
-        if isinstance(box, np.ndarray):
-            json_boxes.append(box.tolist())
+    def make_json_safe(obj):
+        """Convert numpy types to Python types for JSON serialization"""
+        if isinstance(obj, np.ndarray):
+            return obj.tolist()
+        elif isinstance(obj, (np.int32, np.int64, np.integer)):
+            return int(obj)
+        elif isinstance(obj, (np.float32, np.float64, np.floating)):
+            return float(obj)
+        elif isinstance(obj, dict):
+            return {k: make_json_safe(v) for k, v in obj.items()}
+        elif isinstance(obj, list):
+            return [make_json_safe(item) for item in obj]
         else:
-            json_boxes.append(box)
+            return obj
     
-    return {
-        "raw_text": raw_text,
-        "clean_text": ", ".join(t.capitalize() for t in tokens),
-        "tokens": tokens,
-        "canonical": canonical,
-        "boxes": json_boxes,
-        "avg_conf": round(avg_conf, 3),
+    result = {
+        "raw_text": str(raw_text),
+        "clean_text": ", ".join(str(t).capitalize() for t in tokens),
+        "tokens": [str(t) for t in tokens],
+        "canonical": [str(c) for c in canonical],
+        "boxes": boxes,
+        "avg_conf": round(float(avg_conf), 3),
         "debug": {
             "angle": round(float(angle), 2),
-            "used_dewarp": used_dewarp,
+            "used_dewarp": bool(used_dewarp),
             "aspect_ratio": round(float(w) / max(1, float(h)), 2)
         }
     }
+    
+    return make_json_safe(result)
 
 # ---------- loaders & utils ----------
 
@@ -266,7 +275,12 @@ def _collect_readtext(results) -> Tuple[List[Dict[str, Any]], List[str], List[fl
         conf = 0.0 if conf is None else float(conf)
         if conf < 0.35:
             continue
-        boxes.append({"bbox": bbox, "text": text, "conf": conf})
+        # Convert bbox to JSON-serializable format
+        if isinstance(bbox, np.ndarray):
+            bbox_list = bbox.tolist()
+        else:
+            bbox_list = [[float(x), float(y)] for x, y in bbox]
+        boxes.append({"bbox": bbox_list, "text": str(text), "conf": float(conf)})
         texts.append(text)
         confs.append(conf)
     return boxes, texts, confs
