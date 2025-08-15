@@ -151,11 +151,14 @@ def analyze_ingredients():
                     file.save(file_path)
                     uploaded_file = file_path
                     
-                    # Extract text based on file type
+                    # Extract text based on file type using enhanced OCR pipeline
                     file_ext = filename.rsplit('.', 1)[1].lower()
                     if file_ext in ['png', 'jpg', 'jpeg']:
-                        extracted_text = extract_text_from_image(file_path)
-                        logger.info(f"Extracted text from image: {extracted_text[:100]}...")
+                        # Use enhanced OCR pipeline: Complete extraction → Deep cleaning → Ingredient extraction → LLM-ready format
+                        with open(file_path, 'rb') as img_file:
+                            from services.ocr_service import extract_text_from_image
+                            extracted_text = extract_text_from_image(img_file)
+                        logger.info(f"Enhanced OCR extracted ingredients: {extracted_text[:100]}...")
                     elif file_ext == 'pdf':
                         extracted_text = extract_text_from_pdf(file_path)
                         logger.info(f"Extracted text from PDF: {extracted_text[:100]}...")
