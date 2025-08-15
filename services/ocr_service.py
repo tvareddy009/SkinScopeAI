@@ -53,16 +53,28 @@ def extract_ingredients_from_image(file_or_dataurl, crop: Optional[Union[str, Di
 
     proc, angle = _preprocess(img_bgr)  # returns binarized image + deskew angle
 
-    # OCR with tuned params
+    # OCR with more aggressive params to detect any text
     results = _reader.readtext(
         proc,
         detail=True,
-        paragraph=True,
-        width_ths=0.6,
-        text_threshold=0.6,
-        low_text=0.3,
-        link_threshold=0.5
+        paragraph=False,  # Try individual words first
+        width_ths=0.3,    # Lower threshold for text width
+        text_threshold=0.3,  # Lower confidence threshold
+        low_text=0.1,     # Much lower text detection threshold
+        link_threshold=0.3   # Lower linking threshold
     )
+    
+    # If no results, try again with even more aggressive settings
+    if not results:
+        results = _reader.readtext(
+            img_bgr,  # Try original image without preprocessing
+            detail=True,
+            paragraph=False,
+            width_ths=0.1,
+            text_threshold=0.1,
+            low_text=0.05,
+            link_threshold=0.1
+        )
     boxes, texts, confs = _collect_readtext(results)
     raw_text = " ".join(texts).strip()
 
