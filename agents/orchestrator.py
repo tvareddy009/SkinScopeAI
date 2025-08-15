@@ -58,16 +58,32 @@ def analyze_ingredients(
     agentic: bool = True,
     max_retries: int = 2,
     threshold: float = DEFAULT_THRESHOLD,
+    progress_callback=None,
 ) -> Dict[str, Any]:
     trace: List[Dict[str, Any]] = []
     attempts = 1
 
+    if progress_callback:
+        progress_callback(30, f"🔍 RETRIEVAL AGENT: Searching scientific literature for: '{ingredients_text[:50]}...'")
+    
     # Attempt 1
     evidence = search_evidence(ingredients_text, top_k=top_k)
+    
+    if progress_callback:
+        progress_callback(45, f"🤖 ANSWERER AGENT: Generating analysis from {len(evidence)} research sources...")
+    
     ans = answer(ingredients_text, evidence)
+    
+    if progress_callback:
+        progress_callback(60, f"🧠 CRITIC AGENT: Evaluating analysis quality (Attempt {attempts})...")
+        
     crt = critique(ingredients_text, ans, evidence)
     score = float(crt.get("score", 0.0))
     reasons = crt.get("reasons", []) or []
+    
+    if progress_callback:
+        progress_callback(65, f"📊 CRITIC SCORE: {score:.2f}/1.0 - {'✅ APPROVED' if score >= threshold else '❌ NEEDS IMPROVEMENT'}")
+    
     trace.append({
         "attempt": attempts,
         "ingredients_text": ingredients_text,
@@ -80,12 +96,32 @@ def analyze_ingredients(
     # Self-heal loop
     while agentic and score < threshold and attempts < (max_retries + 1):
         attempts += 1
+        
+        if progress_callback:
+            progress_callback(70 + attempts * 5, f"✍️ REWRITER AGENT: Enhancing query with chemical names (Iteration {attempts})...")
+        
         improved = rewrite(ingredients_text, ans, score)
+        
+        if progress_callback:
+            progress_callback(75 + attempts * 5, f"🔍 RETRIEVAL AGENT: Re-searching with improved terms: '{improved[:50]}...'")
+        
         evidence = search_evidence(improved, top_k=top_k)
+        
+        if progress_callback:
+            progress_callback(80 + attempts * 5, f"🤖 ANSWERER AGENT: Generating enhanced analysis from {len(evidence)} sources...")
+        
         ans = answer(improved, evidence)
+        
+        if progress_callback:
+            progress_callback(85 + attempts * 5, f"🧠 CRITIC AGENT: Re-evaluating improved analysis (Attempt {attempts})...")
+        
         crt = critique(improved, ans, evidence)
         score = float(crt.get("score", 0.0))
         reasons = crt.get("reasons", []) or []
+        
+        if progress_callback:
+            progress_callback(88 + attempts * 3, f"📊 CRITIC SCORE: {score:.2f}/1.0 - {'✅ APPROVED' if score >= threshold else '❌ STILL IMPROVING'}")
+        
         trace.append({
             "attempt": attempts,
             "ingredients_text": improved,
@@ -95,6 +131,9 @@ def analyze_ingredients(
             "route": {"retriever": "hybrid", "top_k": top_k},
         })
         ingredients_text = improved
+
+    if progress_callback:
+        progress_callback(95, f"🎯 AGENTIC WORKFLOW COMPLETE: {attempts} iterations, Final score: {score:.2f}")
 
     ans["attempts"] = attempts
     ans["trace"] = trace

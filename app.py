@@ -200,63 +200,54 @@ def stream_analysis(request_id):
             # Simulate analysis progress
             cache = analysis_cache[request_id]
             
-            # Progress updates
-            progress_steps = [
-                (10, "Initializing analysis..."),
-                (25, "Processing ingredients..."),
-                (50, "Analyzing safety profiles..."),
-                (75, "Generating recommendations..."),
-                (100, "Analysis complete!")
-            ]
-            
-            for progress, message in progress_steps:
-                cache['progress'] = progress
-                cache['messages'].append(message)
-                
-                yield f"data: {json.dumps({'progress': progress, 'message': message})}\n\n"
-                
-                # Simulate processing time
-                import time
-                time.sleep(0.5)
+            # Initial setup
+            yield f"data: {json.dumps({'progress': 10, 'message': '🚀 STARTING AGENTIC AI WORKFLOW...'})}\n\n"
+            yield f"data: {json.dumps({'progress': 20, 'message': '🧬 PARSING INGREDIENTS: Processing input text...'})}\n\n"
             
             # Get the actual ingredients from cache
             ingredients_text = analysis_cache[request_id].get('ingredients_text', '')
             
-            # Use OpenAI to analyze the ingredients
+            # Progress callback for live agent updates
+            def progress_callback(progress, message):
+                cache['progress'] = progress
+                cache['messages'].append(message)
+                yield f"data: {json.dumps({'progress': progress, 'message': message})}\n\n"
+            
+            # Run agentic workflow with live progress updates
             try:
-                from openai import OpenAI
+                # Create a custom generator that yields updates and runs the agentic workflow
+                def run_agentic_workflow():
+                    updates = []
+                    
+                    def callback(progress, message):
+                        nonlocal updates
+                        updates.append((progress, message))
+                        return f"data: {json.dumps({'progress': progress, 'message': message})}\n\n"
+                    
+                    # Run the full agentic workflow 
+                    from agents.orchestrator import analyze_ingredients as agentic_analyze
+                    ai_result = agentic_analyze(
+                        ingredients_text=ingredients_text,
+                        agentic=True,
+                        threshold=0.75,
+                        progress_callback=callback
+                    )
+                    
+                    return ai_result, updates
                 
-                openai_client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
+                # Execute agentic workflow
+                ai_result, progress_updates = run_agentic_workflow()
                 
-                prompt = f"""Analyze the following skincare ingredients for safety and provide a detailed assessment:
-
-Ingredients: {ingredients_text}
-
-Provide a comprehensive analysis in JSON format with:
-1. overall_safety: "SAFE", "MODERATE", or "CAUTION"
-2. risk_score: number from 1-10 (1=very safe, 10=high risk)
-3. ingredients_analyzed: array of objects with name, safety_rating (1-10), concerns array, benefits array
-4. recommendations: array of safety recommendations
-5. analysis_timestamp: current timestamp
-
-Focus on evidence-based safety information for skincare products."""
-
-                response = openai_client.chat.completions.create(
-                    model="gpt-4o",  # the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
-                    messages=[
-                        {"role": "system", "content": "You are a skincare ingredient safety expert. Provide accurate, evidence-based analysis in valid JSON format."},
-                        {"role": "user", "content": prompt}
-                    ],
-                    response_format={"type": "json_object"},
-                    temperature=0.1
-                )
-                
-                import json as json_module
-                ai_result = json_module.loads(response.choices[0].message.content)
-                ai_result['analysis_timestamp'] = datetime.now().isoformat()
+                # Stream all the progress updates that were captured
+                for progress, message in progress_updates:
+                    yield f"data: {json.dumps({'progress': progress, 'message': message})}\n\n"
+                    import time
+                    time.sleep(0.3)  # Small delay to show live updates
                 
             except Exception as e:
-                logger.error(f"OpenAI analysis failed: {e}")
+                logger.error(f"Agentic workflow failed: {e}")
+                yield f"data: {json.dumps({'progress': 50, 'message': '⚠️ FALLBACK: Using basic analysis'})}\n\n"
+                
                 # Fallback to basic analysis
                 ai_result = {
                     'overall_safety': 'MODERATE',
@@ -268,15 +259,18 @@ Focus on evidence-based safety information for skincare products."""
                             'concerns': ['Requires further research'],
                             'benefits': ['Common cosmetic ingredient']
                         }
-                        for ingredient in ingredients_text.split(',')[:5]  # Limit to first 5
+                        for ingredient in ingredients_text.split(',')[:5]
                     ],
                     'recommendations': [
                         'Patch test recommended before use',
                         'Consult dermatologist if you have sensitive skin'
                     ],
                     'analysis_timestamp': datetime.now().isoformat(),
-                    'note': 'Analysis generated with limited data due to API unavailability'
+                    'note': 'Basic analysis - agentic workflow temporarily unavailable'
                 }
+            
+            # Final completion
+            yield f"data: {json.dumps({'progress': 100, 'message': '🎉 ANALYSIS COMPLETE!'})}\n\n"
             
             cache['result'] = ai_result
             cache['status'] = 'completed'
