@@ -310,41 +310,29 @@ _SECTION_PATTERNS = [
 def _extract_ingredient_section(text: str) -> str:
     t = text or ""
     
-    # Look for "Ingredients:" with more flexible matching for OCR errors
-    colon_matches = list(re.finditer(r"ingredi?[el]nts?\s*:\s*([^.!?]*)", t, flags=re.IGNORECASE))
+    # Find the LAST occurrence of "Ingredlents:" or "Ingredients:" and extract what follows
+    # This handles the specific case where OCR captures multiple ingredient mentions
+    last_ingredient_pos = max(
+        t.lower().rfind('ingredients:'),
+        t.lower().rfind('ingredlents:'),
+        t.lower().rfind('ingredient:')
+    )
     
-    if colon_matches:
-        print(f"Found {len(colon_matches)} ingredient sections with colons:")
-        for i, match in enumerate(colon_matches):
-            content = match.group(1).strip()
-            print(f"  Colon Match {i+1}: '{content[:50]}...'")
-        
-        # Take the LAST match with a colon (actual ingredient list)
-        last_match = colon_matches[-1]
-        found = last_match.group(1).strip()
-        print(f"Using LAST colon match: '{found}'")
-        
-        if len(found) > 3:
-            return found
+    if last_ingredient_pos != -1:
+        # Find the colon position and extract everything after it
+        colon_pos = t.find(':', last_ingredient_pos)
+        if colon_pos != -1:
+            after_colon = t[colon_pos + 1:].strip()
+            print(f"Found last ingredient section at pos {last_ingredient_pos}")
+            print(f"Extracted after colon: '{after_colon[:100]}...'")
+            
+            # Remove any trailing period or end markers
+            after_colon = re.sub(r'\s*\.$', '', after_colon)
+            
+            if len(after_colon) > 3:
+                return after_colon
     
-    # Fallback: Find ALL occurrences without colon requirement
-    all_matches = list(re.finditer(r"ingredi?ents?[:\s]+([^.!?]*)", t, flags=re.IGNORECASE))
-    
-    if all_matches:
-        print(f"Found {len(all_matches)} ingredient sections (fallback):")
-        for i, match in enumerate(all_matches):
-            content = match.group(1).strip()
-            print(f"  Match {i+1}: '{content[:50]}...'")
-        
-        # Take the LAST match
-        last_match = all_matches[-1]
-        found = last_match.group(1).strip()
-        print(f"Using LAST fallback match: '{found}'")
-        
-        if len(found) > 3:
-            return found
-    
-    print("No ingredient matches found, trying fallback patterns...")
+    print("No ingredient section with colon found, trying fallback patterns...")
     
     # Fallback: Look for the exact NIVEA pattern
     tl = t.lower()
