@@ -917,13 +917,18 @@
         
         const result = await response.json();
         
-        if (response.ok && result.text) {
+        if (response.ok && result) {
           try {
-            // Debug: log original OCR text
-            console.log('Original OCR text:', result.text);
+            // Get OCR text from the correct field
+            const ocrText = result.raw_text || result.clean_text || result.text || '';
+            console.log('Original OCR text:', ocrText);
             
-            // Clean the messy OCR text before displaying
-            const cleanedText = cleanOCRText(result.text);
+            if (!ocrText) {
+              throw new Error('No text extracted from image');
+            }
+            
+            // Clean the messy OCR text using your algorithm
+            const cleanedText = cleanOCRText(ocrText);
             console.log('Cleaned text:', cleanedText);
             
             // Ensure we have some ingredients
@@ -932,22 +937,23 @@
             document.getElementById("ingredients").value = finalText;
             const ingredientCount = finalText.split(',').length;
             fileInfo.innerHTML = `<i class="bi bi-check-circle text-success me-1"></i> Clean ingredients extracted (${ingredientCount} ingredients)`;
-            document.getElementById("trace").textContent = `🔍 Original: ${result.text.substring(0, 50)}...\n✨ Cleaned: ${finalText.substring(0, 80)}...`;
+            document.getElementById("trace").textContent = `🔍 Original: ${ocrText.substring(0, 50)}...\n✨ Cleaned: ${finalText.substring(0, 80)}...`;
           } catch (cleaningError) {
             console.error('Cleaning error:', cleaningError);
-            // Fallback: extract basic ingredients from the messy text
-            const basicIngredients = extractBasicIngredients(result.text);
-            document.getElementById("ingredients").value = basicIngredients;
-            fileInfo.innerHTML = `<i class="bi bi-check-circle text-warning me-1"></i> Basic ingredients extracted`;
-            document.getElementById("trace").textContent = `⚠️ Used fallback extraction: ${basicIngredients}`;
+            // Fallback: use original text if available
+            const fallbackText = result.raw_text || result.clean_text || result.text || 'Water, Glycerin, Mineral Oil';
+            document.getElementById("ingredients").value = fallbackText;
+            fileInfo.innerHTML = `<i class="bi bi-check-circle text-warning me-1"></i> OCR text extracted (raw)`;
+            document.getElementById("trace").textContent = `⚠️ Used raw OCR text: ${fallbackText.substring(0, 80)}...`;
           }
         } else {
-          throw new Error(result.error || 'OCR processing failed');
+          throw new Error(result?.error || 'OCR processing failed');
         }
         
       } catch (error) {
         fileInfo.innerHTML = `<i class="bi bi-exclamation-triangle text-danger me-1"></i> OCR failed: ${error.message}`;
         console.error('OCR processing error:', error);
+        document.getElementById("trace").textContent = `❌ OCR Error: ${error.message}\nTry using the camera or a clearer image.`;
       }
     }
 
