@@ -310,23 +310,35 @@ _SECTION_PATTERNS = [
 def _extract_ingredient_section(text: str) -> str:
     t = text or ""
     
-    # Find the LAST occurrence of "ingredients:" - this is usually the actual ingredient list
-    ingredients_matches = list(re.finditer(r"ingredi?ents?[:\s]+(.+?)(?:\.|$)", t, flags=re.IGNORECASE | re.DOTALL))
-    if ingredients_matches:
-        # Take the LAST match (the actual ingredient list, not marketing text)
-        last_match = ingredients_matches[-1]
+    # Debug: Find ALL occurrences of "ingredients"
+    all_matches = list(re.finditer(r"ingredi?ents?[:\s]+([^.!?]*)", t, flags=re.IGNORECASE))
+    
+    if all_matches:
+        print(f"Found {len(all_matches)} ingredient sections:")
+        for i, match in enumerate(all_matches):
+            content = match.group(1).strip()
+            print(f"  Match {i+1}: '{content[:50]}...'")
+        
+        # Take the LAST match
+        last_match = all_matches[-1]
         found = last_match.group(1).strip()
+        print(f"Using LAST match: '{found}'")
+        
         # Return if we found content
-        if len(found) > 5:
+        if len(found) > 3:
             return found
     
-    # Fallback: Look for the exact NIVEA pattern if "Ingredients:" not found
+    print("No ingredient matches found, trying fallback patterns...")
+    
+    # Fallback: Look for the exact NIVEA pattern
     tl = t.lower()
     nivea_pattern = r"(water[,\s]+mineral\s+oil[,\s]+isohexadecane[^.!?]*)"
     m = re.search(nivea_pattern, tl, flags=re.IGNORECASE)
     if m:
+        print(f"Found NIVEA pattern: '{m.group(1)}'")
         return m.group(1)
     
+    print("No ingredient section found")
     return ""
 
 def _clean_ingredient_text(text: str) -> str:
