@@ -688,15 +688,15 @@
       cameraModal = new bootstrap.Modal(document.getElementById('cameraModal'));
     });
 
-    // Simple ingredient extraction - just find and clean ingredient names
+    // Comprehensive ingredient extraction - extract ALL possible ingredients
     function cleanOCRText(ocrText) {
       if (!ocrText) return '';
       
       const text = ocrText.toLowerCase();
       const foundIngredients = [];
       
-      // Direct extraction of visible ingredient names from the OCR text
-      const ingredientPatterns = [
+      // Step 1: Known ingredient patterns from the text
+      const knownPatterns = [
         { match: /watery|aqua/g, name: 'Water' },
         { match: /glyceriny?|glycerin/g, name: 'Glycerin' },
         { match: /mineraloil|mineral\s*oil/g, name: 'Mineral Oil' },
@@ -712,23 +712,55 @@
         { match: /dimethicone/g, name: 'Dimethicone' },
         { match: /petrolatum/g, name: 'Petrolatum' },
         { match: /sodium/g, name: 'Sodium Hydroxide' },
-        { match: /edta/g, name: 'Disodium EDTA' },
-        { match: /paraben/g, name: 'Paraben' },
-        { match: /urea/g, name: 'Urea' },
-        { match: /glycol/g, name: 'Propylene Glycol' },
-        { match: /peg/g, name: 'PEG' },
-        { match: /ceramide/g, name: 'Ceramide' }
+        { match: /edta/g, name: 'Disodium EDTA' }
       ];
       
-      // Find each ingredient pattern in the text
-      for (const pattern of ingredientPatterns) {
+      // Find known patterns
+      for (const pattern of knownPatterns) {
         if (pattern.match.test(text)) {
           foundIngredients.push(pattern.name);
         }
       }
       
-      // Remove duplicates and return clean list
-      const uniqueIngredients = [...new Set(foundIngredients)];
+      // Step 2: Extract ALL words that could be ingredients from the whole text
+      // Split text and find potential ingredient words
+      const words = text
+        .replace(/[^\w\s,()-]/g, ' ') // Keep only words, spaces, commas, hyphens, parentheses
+        .split(/[\s,;.()]+/)
+        .filter(word => {
+          const w = word.trim();
+          return w.length >= 3 && 
+                 w.length <= 30 &&
+                 w.match(/[a-z]/i) &&
+                 !w.match(/^\d+$/) && // Not just numbers
+                 // Filter out obvious non-ingredients
+                 !/^(the|and|for|with|dry|skin|very|just|after|day|week|month|year|feeling|nice|good|bad|new|old|nivea|care|promise|deep|nourishing|serum|formula|hours|transform|moisturized|noticeably|softer|provides|leaves|soft|smooth|selected|according|quality|standards|caution|keep|out|reach|children|external|use|only|avoid|contact|eyes|stop|irritation|develops|www|com|questions)$/i.test(w);
+        })
+        .map(word => {
+          // Clean up and format each word as a potential ingredient
+          let cleaned = word
+            .replace(/\d+/g, '') // Remove numbers from middle of words
+            .replace(/^[^a-z]+|[^a-z]+$/gi, '') // Remove non-letter prefixes/suffixes
+            .trim();
+          
+          if (cleaned.length >= 3) {
+            // Proper case formatting
+            return cleaned.charAt(0).toUpperCase() + cleaned.slice(1).toLowerCase();
+          }
+          return null;
+        })
+        .filter(word => word && word.length >= 3)
+        .slice(0, 20); // Reasonable limit to avoid overwhelming
+      
+      // Step 3: Combine known ingredients with extracted words
+      const allIngredients = [...foundIngredients, ...words];
+      
+      // Remove duplicates and return
+      const uniqueIngredients = [...new Set(allIngredients)];
+      
+      console.log('Total ingredients extracted:', uniqueIngredients.length);
+      console.log('Ingredients found:', uniqueIngredients);
+      
       return uniqueIngredients.length > 0 ? uniqueIngredients.join(', ') : '';
     }
 
