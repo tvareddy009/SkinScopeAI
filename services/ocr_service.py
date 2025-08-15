@@ -57,23 +57,23 @@ def extract_ingredients_from_image(file_or_dataurl, crop: Optional[Union[str, Di
     results = _reader.readtext(
         proc,
         detail=True,
-        paragraph=False,  # Try individual words first
-        width_ths=0.3,    # Lower threshold for text width
-        text_threshold=0.3,  # Lower confidence threshold
-        low_text=0.1,     # Much lower text detection threshold
-        link_threshold=0.3   # Lower linking threshold
+        paragraph=True,  # Try paragraph mode to get full ingredient lists
+        width_ths=0.3,    
+        text_threshold=0.2,  # Lower threshold
+        low_text=0.1,     
+        link_threshold=0.4   # Higher linking to capture ingredient lists
     )
     
-    # If no results, try again with even more aggressive settings
-    if not results:
+    # If no results or no ingredient patterns found, try original image
+    if not results or not any("ingredients" in str(item).lower() or "water" in str(item).lower() for item in results):
         results = _reader.readtext(
             img_bgr,  # Try original image without preprocessing
             detail=True,
-            paragraph=False,
+            paragraph=True,  # Focus on getting complete text blocks
             width_ths=0.1,
             text_threshold=0.1,
             low_text=0.05,
-            link_threshold=0.1
+            link_threshold=0.6   # Higher linking for ingredient lists
         )
     boxes, texts, confs = _collect_readtext(results)
     raw_text = " ".join(texts).strip()
@@ -288,25 +288,45 @@ def _collect_readtext(results) -> Tuple[List[Dict[str, Any]], List[str], List[fl
 # ---- ingredient text isolation + cleanup ----
 
 _SECTION_PATTERNS = [
-    r"ingredients?[:\s]*([^.]+)",   # capture up to a period
-    r"aqua[/\s]*water[:\s]*([^.]+)",
-    r"water[:\s]*([^.]+)",
+    r"ingredients?[:\s]*([^.!?]+)",   # Capture after "Ingredients:"
+    r"water[,\s]+([^.!?]+)",          # Water followed by other ingredients  
+    r"aqua[,\s]+([^.!?]+)",           # Aqua followed by other ingredients
+    r"mineral\s+oil[,\s]+([^.!?]+)",  # Starting with mineral oil
+    r"glycerin[,\s]+([^.!?]+)",       # Starting with glycerin
 ]
 
 def _extract_ingredient_section(text: str) -> str:
     t = text or ""
     tl = t.lower()
+    
+    # First try to find explicit ingredient sections
     for pat in _SECTION_PATTERNS:
         m = re.search(pat, tl, flags=re.IGNORECASE)
         if m and m.group(1).strip():
-            return m.group(1)
+            found = m.group(1).strip()
+            # If we found a good match, return it
+            if len(found) > 20 and (',' in found or 'oil' in found):
+                return found
+    
+    # Look for patterns like "Water, Mineral Oil..." anywhere in text
+    water_pattern = r"(water[,\s]+[^.!?]*mineral\s+oil[^.!?]*)"
+    m = re.search(water_pattern, tl, flags=re.IGNORECASE)
+    if m:
+        return m.group(1)
+    
+    # Remove non-ingredient sections
     tl = re.sub(
-        r"(directions?|usage|apply|warning|caution|for external|avoid contact|keep out|www\.|questions|customer care).*",
+        r"(directions?|usage|apply|warning|caution|for external|avoid contact|keep out|www\.|questions|customer care|skin feeling|rich|hours|promise|expertise|tested|selected).*",
         "",
         tl,
         flags=re.IGNORECASE | re.DOTALL,
     )
-    return tl
+    
+    # Only return if it looks like ingredients
+    if len(tl) > 15 and (',' in tl or 'oil' in tl or 'glycerin' in tl):
+        return tl
+    
+    return ""
 
 def _clean_ingredient_text(text: str) -> str:
     if not text:
