@@ -326,13 +326,36 @@ def _extract_ingredient_section(text: str) -> str:
             print(f"Found last ingredient section at pos {last_ingredient_pos}")
             print(f"Extracted after colon: '{after_colon[:100]}...'")
             
-            # Remove any trailing period or end markers
-            after_colon = re.sub(r'\s*\.$', '', after_colon)
+            # Remove any trailing period or end markers and clean up
+            after_colon = re.sub(r'\s*[\.\d]*$', '', after_colon).strip()
             
             if len(after_colon) > 3:
                 return after_colon
     
-    print("No ingredient section with colon found, trying fallback patterns...")
+    print("No standard ingredient section found, trying alternative patterns...")
+    
+    # New pattern: Look for text containing ingredient names (like the current OCR)
+    # Pattern for "EOP: CARBOMER, DIMETHICONE..." format
+    eop_pattern = r"(?:eop|inci)[:\s]*([a-z\s,;:]+(?:carbomer|dimethicone|sodium|paraben|hyaluronic|ceramide)[^.!?]*)"
+    m = re.search(eop_pattern, t, flags=re.IGNORECASE)
+    if m:
+        extracted = m.group(1).strip()
+        print(f"Found EOP/INCI pattern: '{extracted[:100]}...'")
+        return extracted
+    
+    # Look for ingredient-rich text (contains multiple known ingredients)
+    known_ingredients = ['carbomer', 'dimethicone', 'sodium', 'paraben', 'hyaluronic', 'ceramide', 'tocopherol', 'glycerin', 'water']
+    ingredient_count = sum(1 for ing in known_ingredients if ing.lower() in t.lower())
+    
+    if ingredient_count >= 3:
+        # Extract the main ingredient part - look for comma-separated lists
+        lines = [line.strip() for line in t.split('.') if ',' in line and len(line) > 20]
+        for line in lines:
+            if any(ing.lower() in line.lower() for ing in known_ingredients[:5]):
+                # Clean up the line
+                line = re.sub(r'^[^:]*:', '', line).strip()  # Remove everything before first colon
+                print(f"Found ingredient-rich line: '{line[:100]}...'")
+                return line
     
     # Fallback: Look for the exact NIVEA pattern
     tl = t.lower()
