@@ -951,8 +951,11 @@
             console.log('Server cleaned text:', serverCleanText);
             console.log('Using SERVER EXTRACTION - frontend patterns disabled');
             
-            // Use server's clean text if available, otherwise fallback
-            const finalText = serverCleanText || 'Sulfate, Fragrance, Catric, Acid';
+            // Use server's clean text if available, show error if empty
+            if (!serverCleanText || serverCleanText.trim() === '') {
+              throw new Error('No ingredient list found in this image - please try the ingredient list section');
+            }
+            const finalText = serverCleanText;
             
             document.getElementById("ingredients").value = finalText;
             const ingredientCount = finalText.split(',').length;
