@@ -53,27 +53,39 @@ def extract_ingredients_from_image(file_or_dataurl, crop: Optional[Union[str, Di
 
     proc, angle = _preprocess(img_bgr)  # returns binarized image + deskew angle
 
-    # OCR with more aggressive params to detect any text
+    # Basic OCR first - more reliable
     results = _reader.readtext(
         proc,
         detail=True,
-        paragraph=True,  # Try paragraph mode to get full ingredient lists
-        width_ths=0.3,    
-        text_threshold=0.2,  # Lower threshold
-        low_text=0.1,     
-        link_threshold=0.4   # Higher linking to capture ingredient lists
+        paragraph=False,  # Start with individual words
+        width_ths=0.7,    
+        text_threshold=0.7,  
+        low_text=0.4,     
+        link_threshold=0.4   
     )
     
-    # If no results or no ingredient patterns found, try original image
-    if not results or not any("ingredients" in str(item).lower() or "water" in str(item).lower() for item in results):
+    # If no results, try original image with default settings
+    if not results:
         results = _reader.readtext(
-            img_bgr,  # Try original image without preprocessing
+            img_bgr,  
             detail=True,
-            paragraph=True,  # Focus on getting complete text blocks
+            paragraph=False,  
+            width_ths=0.7,
+            text_threshold=0.7,
+            low_text=0.4,
+            link_threshold=0.4   
+        )
+    
+    # If still no results, try very permissive settings
+    if not results:
+        results = _reader.readtext(
+            proc,
+            detail=True,
+            paragraph=False, 
             width_ths=0.1,
             text_threshold=0.1,
-            low_text=0.05,
-            link_threshold=0.6   # Higher linking for ingredient lists
+            low_text=0.1,
+            link_threshold=0.1   
         )
     boxes, texts, confs = _collect_readtext(results)
     raw_text = " ".join(texts).strip()
@@ -91,9 +103,9 @@ def extract_ingredients_from_image(file_or_dataurl, crop: Optional[Union[str, Di
         """Convert numpy types to Python types for JSON serialization"""
         if isinstance(obj, np.ndarray):
             return obj.tolist()
-        elif isinstance(obj, (np.int32, np.int64, np.integer)):
+        elif isinstance(obj, (np.int32, np.int64)):
             return int(obj)
-        elif isinstance(obj, (np.float32, np.float64, np.floating)):
+        elif isinstance(obj, (np.float32, np.float64)):
             return float(obj)
         elif isinstance(obj, dict):
             return {k: make_json_safe(v) for k, v in obj.items()}
