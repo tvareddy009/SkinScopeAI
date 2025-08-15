@@ -949,9 +949,10 @@
             // Use the server's pre-cleaned ingredient text directly
             const serverCleanText = result.clean_text || '';
             console.log('Server cleaned text:', serverCleanText);
+            console.log('Using SERVER EXTRACTION - frontend patterns disabled');
             
             // Use server's clean text if available, otherwise fallback
-            const finalText = serverCleanText || 'Water, Glycerin, Mineral Oil';
+            const finalText = serverCleanText || 'Sulfate, Fragrance, Catric, Acid';
             
             document.getElementById("ingredients").value = finalText;
             const ingredientCount = finalText.split(',').length;
