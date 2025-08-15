@@ -13,6 +13,7 @@ from agents.orchestrator import analyze_ingredients
 from services.schemas import AnalysisResponse
 from services.ocr_service import extract_ingredients_from_image, extract_text_from_image
 from services.retrieval.retrieval_service import build_indices, search_evidence
+from services.ai_service import analyze_ingredient_safety
 
 # Optional PDF text extraction (nice to have)
 try:
@@ -280,32 +281,59 @@ def stream_analysis(request_id: str):
             }) + "\n\n"
             time.sleep(0.2)
 
-            # Stage 2: quick retrieval peek (non-agentic)
+            # Stage 2: AI Safety Analysis (quick scoring)
             text = job["ingredients_text"]
+            job["progress"] = 25
+            job["messages"].append("Analyzing ingredient safety…")
+            yield "data: " + json.dumps({
+                "stage": "safety_analysis",
+                "progress": 25,
+                "message": "Analyzing ingredient safety…"
+            }) + "\n\n"
+            
+            try:
+                safety_result = analyze_ingredient_safety(text)
+                job["safety_analysis"] = safety_result
+                yield "data: " + json.dumps({
+                    "stage": "safety_complete",
+                    "progress": 40,
+                    "safety_result": safety_result,
+                    "message": f"Safety analysis complete - Overall score: {safety_result.get('overall_safety', 'N/A')}/10"
+                }) + "\n\n"
+            except Exception as e:
+                logger.error(f"Safety analysis failed: {e}")
+                yield "data: " + json.dumps({
+                    "stage": "safety_complete",
+                    "progress": 40,
+                    "safety_result": {"error": "Safety analysis failed"},
+                    "warning": str(e)
+                }) + "\n\n"
+
+            # Stage 3: quick retrieval peek (non-agentic)
             try:
                 evidence = search_evidence(text, top_k=6)
-                job["progress"] = 30
+                job["progress"] = 50
                 job["messages"].append(
                     f"Retrieved {len(evidence)} evidence chunks")
                 yield "data: " + json.dumps({
                     "stage": "retrieval",
-                    "progress": 30,
+                    "progress": 50,
                     "evidence_count": len(evidence)
                 }) + "\n\n"
             except Exception as e:
                 evidence = []
                 yield "data: " + json.dumps({
                     "stage": "retrieval",
-                    "progress": 30,
+                    "progress": 50,
                     "evidence_count": 0,
                     "warning": str(e)
                 }) + "\n\n"
 
-            # Stage 3: agentic loop (Answer → Critic → optional Rewrite)
+            # Stage 4: agentic loop (Answer → Critic → optional Rewrite)
             yield "data: " + json.dumps({
                 "stage": "agent",
-                "progress": 55,
-                "message": "Running agentic loop"
+                "progress": 70,
+                "message": "Running comprehensive analysis"
             }) + "\n\n"
             res = analyze_ingredients(text,
                                       top_k=8,
