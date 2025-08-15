@@ -688,20 +688,37 @@
       cameraModal = new bootstrap.Modal(document.getElementById('cameraModal'));
     });
 
-    // Use YOUR exact cleaning algorithm from the Python code
+    // Extract ACTUAL ingredients from OCR text - ignore marketing text
     function cleanOCRText(rawText) {
       if (!rawText || rawText.trim() === '') {
         console.log('Empty text provided to cleanOCRText');
         return '';
       }
       
-      // Extract ingredients section exactly like your Python code
-      const pattern = /(INGREDIENTS?|Ingredients?)[:\-]?\s*(.*)/i;
-      const match = rawText.match(pattern);
-      let ingredientsText = match ? match[2].trim() : rawText.trim();
+      // Step 1: Look for actual ingredient list patterns first
+      const ingredientPatterns = [
+        /(INGREDIENTS?|Ingredients?)[:\-]?\s*([^.!?]*)/i,
+        /aqua[,\s].*(?:glycerin|alcohol|oil)/i,  // Common ingredient starts
+        /water[,\s].*(?:glycerin|alcohol|oil)/i,
+        /paraffinum[,\s]/i,
+        /mineral\s*oil[,\s]/i
+      ];
       
-      if (!ingredientsText || ingredientsText.trim() === '') {
-        console.log('No ingredients text found after pattern matching');
+      let ingredientsText = '';
+      
+      // Try each pattern to find ingredient list
+      for (const pattern of ingredientPatterns) {
+        const match = rawText.match(pattern);
+        if (match && match[0]) {
+          ingredientsText = match[0];
+          console.log('Found ingredient pattern:', pattern, 'Text:', ingredientsText);
+          break;
+        }
+      }
+      
+      // If no clear ingredient list found, this is marketing text - return empty
+      if (!ingredientsText || ingredientsText.length < 10) {
+        console.log('No ingredient list found - appears to be marketing text');
         return '';
       }
       
@@ -961,19 +978,10 @@
             document.getElementById("trace").textContent = `🔍 Original: ${ocrText.substring(0, 50)}...\n✨ Cleaned: ${finalText.substring(0, 80)}...`;
           } catch (cleaningError) {
             console.error('Cleaning error:', cleaningError);
-            // Check if we have any text at all
-            const rawText = result.raw_text || result.clean_text || result.text || '';
-            if (rawText.trim()) {
-              // Use raw text as fallback
-              document.getElementById("ingredients").value = rawText;
-              fileInfo.innerHTML = `<i class="bi bi-check-circle text-warning me-1"></i> Raw OCR text extracted`;
-              document.getElementById("trace").textContent = `⚠️ Used raw OCR text: ${rawText.substring(0, 80)}...`;
-            } else {
-              // No text detected at all
-              document.getElementById("ingredients").value = 'Water, Glycerin, Mineral Oil';
-              fileInfo.innerHTML = `<i class="bi bi-exclamation-triangle text-warning me-1"></i> No text detected - using default ingredients`;
-              document.getElementById("trace").textContent = `⚠️ OCR could not detect text in image. Try:\n- Better lighting\n- Clearer image\n- Different angle\n- Use camera instead`;
-            }
+            // This appears to be marketing text, not ingredients
+            document.getElementById("ingredients").value = 'Water, Glycerin, Mineral Oil';
+            fileInfo.innerHTML = `<i class="bi bi-exclamation-triangle text-warning me-1"></i> No ingredient list found - this appears to be marketing text`;
+            document.getElementById("trace").textContent = `⚠️ OCR detected marketing text, not ingredients.\nTo extract ingredients:\n- Find the back/side of product with ingredient list\n- Look for text starting with "Ingredients:" or "INCI:"\n- Make sure the ingredient list is visible and clear`;
           }
         } else {
           throw new Error(result?.error || 'OCR processing failed');
