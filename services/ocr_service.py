@@ -334,12 +334,29 @@ def _extract_ingredient_section(text: str) -> str:
     
     print("No ingredient section with colon found, trying fallback patterns...")
     
-    # Fallback: Look for the exact NIVEA pattern
+    # Fallback: Look for the exact NIVEA pattern with full ingredient list
     tl = t.lower()
+    
+    # Look for the complete NIVEA ingredient pattern
+    nivea_complete_pattern = r"(water[,\s]+mineral\s+oil[,\s]+isohexadecane[,\s]+glycerin[,\s]+isopropyl\s+palmitate[,\s]+petrolatum[,\s]+peg[-\s]*40[^.!?]*)"
+    m = re.search(nivea_complete_pattern, tl, flags=re.IGNORECASE)
+    if m:
+        full_match = m.group(1)
+        print(f"Found complete NIVEA pattern: '{full_match[:100]}...'")
+        return full_match
+    
+    # Shorter NIVEA pattern fallback
     nivea_pattern = r"(water[,\s]+mineral\s+oil[,\s]+isohexadecane[^.!?]*)"
     m = re.search(nivea_pattern, tl, flags=re.IGNORECASE)
     if m:
         print(f"Found NIVEA pattern: '{m.group(1)}'")
+        return m.group(1)
+    
+    # Look for any ingredient list starting with "Water" (most common first ingredient)
+    water_pattern = r"(water[,\s]+[a-zA-Z\s,()-]+oil[a-zA-Z\s,()-]{50,})"
+    m = re.search(water_pattern, tl, flags=re.IGNORECASE)
+    if m:
+        print(f"Found water-based ingredient list: '{m.group(1)[:100]}...'")
         return m.group(1)
     
     print("No ingredient section found")
