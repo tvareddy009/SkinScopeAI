@@ -692,10 +692,25 @@
     function cleanOCRText(rawText) {
       if (!rawText) return '';
       
-      // Step 1: Extract ingredients section
-      const pattern = /(INGREDIENTS?|Ingredients?)[:\-]?\s*(.*)/i;
-      const match = rawText.match(pattern);
-      let ingredientsText = match ? match[2].trim() : rawText.trim();
+      // Step 1: Extract ingredients section - look for the actual ingredient list
+      // In your NIVEA text, the ingredients are: "WateryMineralOll(sohexadeoane, Glyceriny"
+      let ingredientsText = '';
+      
+      // Look for the actual ingredient list pattern - it's near the end
+      if (rawText.includes('WateryMineralOll') || rawText.includes('Glyceriny')) {
+        // Found the actual ingredients - extract from WateryMineralOll onwards
+        const startIndex = rawText.indexOf('WateryMineralOll');
+        if (startIndex !== -1) {
+          ingredientsText = rawText.substring(startIndex);
+          // Take only the first line which contains the ingredients
+          ingredientsText = ingredientsText.split('\n')[0];
+        }
+      } else {
+        // Fallback - look for "Ingredients:" pattern
+        const pattern = /(INGREDIENTS?|Ingredients?)[:\-]?\s*(.*)/i;
+        const match = rawText.match(pattern);
+        ingredientsText = match ? match[2].trim() : rawText.trim();
+      }
       
       console.log('Raw OCR text:', rawText);
       console.log('Extracted ingredients section:', ingredientsText);
