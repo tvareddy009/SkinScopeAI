@@ -1,0 +1,210 @@
+def take_photo(filename='photo.jpg', quality=0.95):
+    js = Javascript('''
+    async function takePhoto(quality) {
+      const div = document.createElement('div');
+      const capture = document.createElement('button');
+      capture.textContent = '📸 Capture';
+      capture.style.fontSize = '20px';
+      capture.style.marginTop = '10px';
+      div.appendChild(capture);
+
+      const video = document.createElement('video');
+      video.style.display = 'block';
+      video.style.maxWidth = '100%';
+      div.appendChild(video);
+      document.body.appendChild(div);
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 1920 }, height: { ideal: 1080 } }
+      });
+      video.srcObject = stream;
+      await video.play();
+      google.colab.output.setIframeHeight(document.documentElement.scrollHeight, true);
+
+      await new Promise((resolve) => capture.onclick = resolve);
+
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext('2d').drawImage(video, 0, 0);
+      stream.getVideoTracks()[0].stop();
+
+      const dataUrl = canvas.toDataURL('image/jpeg', quality);
+      div.remove();
+      return dataUrl;
+    }
+    ''')
+    display(js)
+    data = eval_js('takePhoto({})'.format(quality))
+    binary = b64decode(data.split(',')[1])
+    with open(filename, 'wb') as f:
+        f.write(binary)
+    return filename
+
+# ==============================
+# Step 1: Choose input method
+# ==============================
+ingredient_dict = [
+    "WATER", "GLYCERIN", "SODIUM HYALURONATE", "PHENOXYETHANOL", "FRAGRANCE",
+    "PARABENS", "TITANIUM DIOXIDE", "SALICYLIC ACID", "RETINOL", "LINALOOL"
+]
+
+choice = input("Type 'c' for Camera or 'u' for Upload: ").strip().lower()
+if choice == 'c':
+    img_path = take_photo()
+elif choice == 'u':
+    uploaded = files.upload()
+    img_path = list(uploaded.keys())[0]
+else:
+    raise ValueError("Invalid choice. Please type 'c' or 'u'.")
+
+# ==============================
+# Step 2: Crop selection
+# ==============================
+img = cv2.imread(img_path)
+img_rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+fig, ax = plt.subplots(figsize=(12,8))
+ax.imshow(img_rgb)
+ax.set_title("Drag to select ingredients area, then close window.")
+
+from matplotlib.widgets import RectangleSelector
+crop_coords = {}
+def line_select_callback(eclick, erelease):
+    crop_coords['x1'], crop_coords['y1'] = int(eclick.xdata), int(eclick.ydata)
+    crop_coords['x2'], crop_coords['y2'] = int(erelease.xdata), int(erelease.ydata)
+
+rect_selector = RectangleSelector(ax, line_select_callback,
+                                  useblit=True,
+                                  button=[1],
+                                  minspanx=5, minspany=5,
+                                  interactive=True)
+plt.show()
+
+if crop_coords:
+    x1, y1, x2, y2 = crop_coords['x1'], crop_coords['y1'], crop_coords['x2'], crop_coords['y2']
+    cropped_img = img[y1:y2, x1:x2]
+else:
+    cropped_img = img
+
+# ==============================
+# Step 3: Auto-detect dewarp
+# ==============================
+h, w = cropped_img.shape[:2]
+aspect_ratio = w / h
+needs_dewarp = aspect_ratio > 2.5  # wide label → likely curved
+
+if needs_dewarp:
+    gray = cv2.cvtColor(cropped_img, cv2.COLOR_BGR2GRAY)
+    edges = cv2.Canny(gray, 50, 150)
+    contours, _ = cv2.findContours(edges, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if contours:
+        c = max(contours, key=cv2.contourArea)
+        rect = cv2.minAreaRect(c)
+        box = cv2.boxPoints(rect)
+        box = box.astype(np.int32)
+        width = int(rect[1][0])
+        height = int(rect[1][1])
+        src_pts = box.astype("float32")
+        dst_pts = np.array([[0, height-1],[0, 0],[width-1, 0],[width-1, height-1]], dtype="float32")
+        M = cv2.getPerspectiveTransform(src_pts, dst_pts)
+        warped = cv2.warpPerspective(cropped_img, M, (width, height))
+    else:
+        warped = cropped_img
+else:
+    warped = cropped_img
+
+# ==============================
+# Step 4: Adaptive preprocessing
+# ==============================
+gray = cv2.cvtColor(warped, cv2.COLOR_BGR2GRAY)
+contrast = cv2.convertScaleAbs(gray, alpha=1.5, beta=0)
+mean_intensity = np.mean(contrast)
+if mean_intensity > 127:
+    thresh = cv2.adaptiveThreshold(contrast, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+                                   cv2.THRESH_BINARY_INV, 35, 15)
+else:
+    thresh = cv2.adaptiveThreshold(contrast, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+                                   cv2.THRESH_BINARY, 35, 15)
+processed_for_ocr = cv2.resize(thresh, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+
+# ==============================
+# Step 5: OCR with EasyOCR
+# ==============================
+reader = easyocr.Reader(['en'])
+ocr_result = reader.readtext(processed_for_ocr, detail=0, paragraph=True)
+raw_text = " ".join(ocr_result)
+
+# ==============================
+# Step 6: Extract ingredients section
+# ==============================
+pattern = r"(INGREDIENTS?|Ingredients?)[:\-]?\s*(.*)"
+match = re.search(pattern, raw_text, re.IGNORECASE | re.DOTALL)
+if match:
+    ingredients_text = match.group(2).strip()
+else:
+    ingredients_text = raw_text.strip()
+
+# ==============================
+# Step 7: Clean & correct ingredients
+# ==============================
+def clean_ingredient_list(text):
+    words = re.split(r'[,\s;]+', text)
+    cleaned = []
+
+    for word in words:
+        word = word.strip()
+        if not word:
+            continue
+        # Skip lot codes / numeric-heavy junk
+        if sum(c.isdigit() for c in word) > len(word) / 2:
+            continue
+
+        # Try fuzzy match safely
+        match_result = process.extractOne(word.upper(), ingredient_dict) if ingredient_dict else None
+        if match_result:
+            match_word, score = match_result
+            if score > 80:
+                cleaned.append(match_word)
+            else:
+                cleaned.append(word.upper())
+        else:
+            cleaned.append(word.upper())
+
+    # Remove duplicates while preserving order
+    seen, final_list = set(), []
+    for item in cleaned:
+        if item not in seen:
+            seen.add(item)
+            final_list.append(item)
+
+    return ", ".join(final_list)
+
+cleaned_ingredients = clean_ingredient_list(ingredients_text)
+
+# ==============================
+# Step 8: Output
+# ==============================
+print("=== Raw OCR Output ===")
+print(raw_text)
+print("\n=== Cleaned Ingredients List ===")
+print(cleaned_ingredients)
+
+# ==============================
+# Step 9: Show images
+# ==============================
+plt.figure(figsize=(10,4))
+plt.subplot(1,3,1)
+plt.imshow(cv2.cvtColor(cropped_img, cv2.COLOR_BGR2RGB))
+plt.title("Cropped Area")
+plt.axis("off")
+
+plt.subplot(1,3,2)
+plt.imshow(cv2.cvtColor(warped, cv2.COLOR_BGR2RGB))
+plt.title("Dewarped (if applied)")
+plt.axis("off")
+
+plt.subplot(1,3,3)
+plt.imshow(processed_for_ocr, cmap='gray')
+plt.title("Processed for OCR")
+plt.axis("off")
+plt.show()

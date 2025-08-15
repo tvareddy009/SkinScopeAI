@@ -688,60 +688,109 @@
       cameraModal = new bootstrap.Modal(document.getElementById('cameraModal'));
     });
 
-    // Extract actual ingredient names from OCR text
-    function cleanOCRText(ocrText) {
-      if (!ocrText) return '';
+    // Clean ingredient list using the exact function from your Python code
+    function cleanOCRText(rawText) {
+      if (!rawText) return '';
       
-      const text = ocrText.toLowerCase();
-      const ingredients = [];
+      // Step 1: Extract ingredients section
+      const pattern = /(INGREDIENTS?|Ingredients?)[:\-]?\s*(.*)/i;
+      const match = rawText.match(pattern);
+      let ingredientsText = match ? match[2].trim() : rawText.trim();
       
-      // Common skincare ingredients to look for
-      const ingredientPatterns = [
-        { pattern: /\b(water|aqua)\b/g, name: 'Water' },
-        { pattern: /\b(glycerin|glycerol)\b/g, name: 'Glycerin' },
-        { pattern: /\b(mineral oil|mineraloil|paraffinum liquidum)\b/g, name: 'Mineral Oil' },
-        { pattern: /\b(isohexadecane|sohexadecane|hexadecane)\b/g, name: 'Isohexadecane' },
-        { pattern: /\b(petrolatum|vaseline)\b/g, name: 'Petrolatum' },
-        { pattern: /\b(dimethicone|cyclomethicone)\b/g, name: 'Dimethicone' },
-        { pattern: /\b(fragrance|parfum|perfume)\b/g, name: 'Fragrance' },
-        { pattern: /\b(tocopherol|vitamin e)\b/g, name: 'Tocopherol' },
-        { pattern: /\b(phenoxyethanol|phenoxy)\b/g, name: 'Phenoxyethanol' },
-        { pattern: /\b(carbomer)\b/g, name: 'Carbomer' },
-        { pattern: /\b(cetyl alcohol|cetyl)\b/g, name: 'Cetyl Alcohol' },
-        { pattern: /\b(stearyl alcohol|stearyl)\b/g, name: 'Stearyl Alcohol' },
-        { pattern: /\b(glyceryl stearate|stearate)\b/g, name: 'Glyceryl Stearate' },
-        { pattern: /\b(panthenol|panthen|pro-vitamin b5)\b/g, name: 'Panthenol' },
-        { pattern: /\b(allantoin|lieztia)\b/g, name: 'Allantoin' },
-        { pattern: /\b(sodium hydroxide|sodium)\b/g, name: 'Sodium Hydroxide' },
-        { pattern: /\b(disodium edta|edta)\b/g, name: 'Disodium EDTA' },
-        { pattern: /\b(hyaluronic acid|sodium hyaluronate)\b/g, name: 'Hyaluronic Acid' },
-        { pattern: /\b(niacinamide|vitamin b3)\b/g, name: 'Niacinamide' },
-        { pattern: /\b(retinol|vitamin a)\b/g, name: 'Retinol' },
-        { pattern: /\b(ascorbic acid|vitamin c)\b/g, name: 'Vitamin C' },
-        { pattern: /\b(salicylic acid)\b/g, name: 'Salicylic Acid' },
-        { pattern: /\b(glycolic acid)\b/g, name: 'Glycolic Acid' },
-        { pattern: /\b(lactic acid)\b/g, name: 'Lactic Acid' },
-        { pattern: /\b(urea)\b/g, name: 'Urea' },
-        { pattern: /\b(ceramide)\b/g, name: 'Ceramide' },
-        { pattern: /\b(cholesterol)\b/g, name: 'Cholesterol' },
-        { pattern: /\b(squalane|squalene)\b/g, name: 'Squalane' },
-        { pattern: /\b(butylene glycol|propylene glycol)\b/g, name: 'Glycol' }
+      console.log('Raw OCR text:', rawText);
+      console.log('Extracted ingredients section:', ingredientsText);
+      
+      // Step 2: Clean & correct ingredients using your exact algorithm
+      const ingredientDict = [
+        "WATER", "GLYCERIN", "SODIUM HYALURONATE", "PHENOXYETHANOL", "FRAGRANCE",
+        "PARABENS", "TITANIUM DIOXIDE", "SALICYLIC ACID", "RETINOL", "LINALOOL",
+        "MINERAL OIL", "ISOHEXADECANE", "PETROLATUM", "DIMETHICONE", "TOCOPHEROL",
+        "CARBOMER", "CETYL ALCOHOL", "STEARYL ALCOHOL", "GLYCERYL STEARATE",
+        "PANTHENOL", "ALLANTOIN", "SODIUM HYDROXIDE", "DISODIUM EDTA",
+        "HYALURONIC ACID", "NIACINAMIDE", "ASCORBIC ACID", "GLYCOLIC ACID",
+        "LACTIC ACID", "UREA", "CERAMIDE", "CHOLESTEROL", "SQUALANE",
+        "BUTYLENE GLYCOL", "PROPYLENE GLYCOL", "CYCLOPENTASILOXANE",
+        "CYCLOHEXASILOXANE", "ACRYLATES COPOLYMER", "SODIUM CHLORIDE"
       ];
       
-      // Find each ingredient in the text
-      for (const item of ingredientPatterns) {
-        if (item.pattern.test(text)) {
-          ingredients.push(item.name);
+      // Split by commas, spaces, semicolons
+      const words = ingredientsText.split(/[,\s;]+/);
+      const cleaned = [];
+      
+      for (let word of words) {
+        word = word.trim();
+        if (!word) continue;
+        
+        // Skip lot codes / numeric-heavy junk
+        const digitCount = (word.match(/\d/g) || []).length;
+        if (digitCount > word.length / 2) continue;
+        
+        // Try fuzzy match with ingredient dictionary
+        let bestMatch = null;
+        let bestScore = 0;
+        
+        for (const dictWord of ingredientDict) {
+          const score = fuzzyMatch(word.toUpperCase(), dictWord);
+          if (score > bestScore) {
+            bestScore = score;
+            bestMatch = dictWord;
+          }
+        }
+        
+        if (bestScore > 80) {
+          cleaned.push(bestMatch);
+        } else {
+          cleaned.push(word.toUpperCase());
         }
       }
       
-      // Remove duplicates
-      const uniqueIngredients = [...new Set(ingredients)];
+      // Remove duplicates while preserving order
+      const seen = new Set();
+      const finalList = [];
+      for (const item of cleaned) {
+        if (!seen.has(item)) {
+          seen.add(item);
+          finalList.push(item);
+        }
+      }
       
-      console.log('Ingredients found:', uniqueIngredients.length);
-      console.log('Ingredient list:', uniqueIngredients);
+      console.log('Cleaned ingredients:', finalList.length);
+      console.log('Final list:', finalList);
       
-      return uniqueIngredients.length > 0 ? uniqueIngredients.join(', ') : 'Water, Glycerin, Mineral Oil';
+      return finalList.join(', ');
+    }
+    
+    // Simple fuzzy matching function
+    function fuzzyMatch(str1, str2) {
+      const longer = str1.length > str2.length ? str1 : str2;
+      const shorter = str1.length > str2.length ? str2 : str1;
+      const editDistance = levenshteinDistance(longer, shorter);
+      return Math.round(((longer.length - editDistance) / longer.length) * 100);
+    }
+    
+    // Levenshtein distance calculation
+    function levenshteinDistance(str1, str2) {
+      const matrix = [];
+      for (let i = 0; i <= str2.length; i++) {
+        matrix[i] = [i];
+      }
+      for (let j = 0; j <= str1.length; j++) {
+        matrix[0][j] = j;
+      }
+      for (let i = 1; i <= str2.length; i++) {
+        for (let j = 1; j <= str1.length; j++) {
+          if (str2.charAt(i - 1) === str1.charAt(j - 1)) {
+            matrix[i][j] = matrix[i - 1][j - 1];
+          } else {
+            matrix[i][j] = Math.min(
+              matrix[i - 1][j - 1] + 1,
+              matrix[i][j - 1] + 1,
+              matrix[i - 1][j] + 1
+            );
+          }
+        }
+      }
+      return matrix[str2.length][str1.length];
     }
 
     // Check if the OCR text is already a clean ingredient list
