@@ -25,6 +25,9 @@ Performance preference: Fast analysis capabilities - user prioritizes quick/effi
 - **Performance Optimization** - Fixed OCR timeout issues and improved error handling for better user experience
 - **Comprehensive Safety Analysis** - AI provides detailed explanations, safety concerns, and benefits for each ingredient
 - **Real-time Feedback** - Immediate safety scores (1-10) while comprehensive analysis continues in background
+- **Enhanced OCR Pattern Recognition** - Added support for EOP/INCI format and ingredient-rich text extraction
+- **Robust Ingredient Detection** - System now handles multiple ingredient list formats beyond standard "Ingredients:" labels
+- **Complete OCR Integration** - Fixed server cleaning issues, now successfully extracts ingredients from complex product text
 - Fixed Bootstrap JavaScript compatibility issues for camera modal functionality
 - Redesigned "How it works" UI section with modern gradient design, step-by-step workflow icons, and feature highlight tags  
 - Enhanced camera modal with fallback implementations for better cross-device compatibility
