@@ -1,0 +1,180 @@
+{
+  "overall_safety": "MODERATE",
+  "risk_score": 4,
+  "ingredients_analyzed": [
+    {
+      "name": "Glycerin",
+      "safety_rating": 1,
+      "concerns": [],
+      "benefits": [
+        "Humectant",
+        "Moisturizing"
+      ]
+    },
+    {
+      "name": "Cetearyl Alcohol",
+      "safety_rating": 1,
+      "concerns": [],
+      "benefits": [
+        "Emollient",
+        "Thickening agent"
+      ]
+    },
+    {
+      "name": "Caprylic/Capric Triglyceride",
+      "safety_rating": 1,
+      "concerns": [],
+      "benefits": [
+        "Emollient",
+        "Skin-replenishing"
+      ]
+    },
+    {
+      "name": "Ceteareth-20",
+      "safety_rating": 3,
+      "concerns": [
+        "Potential contamination with ethylene oxide or 1,4-dioxane"
+      ],
+      "benefits": [
+        "Emulsifier"
+      ]
+    },
+    {
+      "name": "Petrolatum",
+      "safety_rating": 2,
+      "concerns": [
+        "Potential contamination with PAHs if not properly refined"
+      ],
+      "benefits": [
+        "Occlusive",
+        "Skin protectant"
+      ]
+    },
+    {
+      "name": "Potassium Phosphate",
+      "safety_rating": 1,
+      "concerns": [],
+      "benefits": [
+        "pH adjuster"
+      ]
+    },
+    {
+      "name": "Ceramide NP",
+      "safety_rating": 1,
+      "concerns": [],
+      "benefits": [
+        "Skin barrier repair",
+        "Moisturizing"
+      ]
+    },
+    {
+      "name": "Ceramide AP",
+      "safety_rating": 1,
+      "concerns": [],
+      "benefits": [
+        "Skin barrier repair",
+        "Moisturizing"
+      ]
+    },
+    {
+      "name": "Ceramide EOP",
+      "safety_rating": 1,
+      "concerns": [],
+      "benefits": [
+        "Skin barrier repair",
+        "Moisturizing"
+      ]
+    },
+    {
+      "name": "Carbomer",
+      "safety_rating": 1,
+      "concerns": [],
+      "benefits": [
+        "Thickening agent",
+        "Stabilizer"
+      ]
+    },
+    {
+      "name": "Dimethicone",
+      "safety_rating": 1,
+      "concerns": [],
+      "benefits": [
+        "Emollient",
+        "Skin protectant"
+      ]
+    },
+    {
+      "name": "Behentrimonium Methosulfate",
+      "safety_rating": 2,
+      "concerns": [
+        "Mild irritation potential"
+      ],
+      "benefits": [
+        "Conditioning agent"
+      ]
+    },
+    {
+      "name": "Sodium Hyaluronate",
+      "safety_rating": 1,
+      "concerns": [],
+      "benefits": [
+        "Humectant",
+        "Moisturizing"
+      ]
+    },
+    {
+      "name": "Cholesterol",
+      "safety_rating": 1,
+      "concerns": [],
+      "benefits": [
+        "Skin barrier repair",
+        "Moisturizing"
+      ]
+    },
+    {
+      "name": "Phenoxyethanol",
+      "safety_rating": 3,
+      "concerns": [
+        "Potential skin irritation",
+        "Toxicity at high concentrations"
+      ],
+      "benefits": [
+        "Preservative"
+      ]
+    },
+    {
+      "name": "Dipotassium Phosphate",
+      "safety_rating": 1,
+      "concerns": [],
+      "benefits": [
+        "pH adjuster"
+      ]
+    },
+    {
+      "name": "Tocopherol",
+      "safety_rating": 1,
+      "concerns": [],
+      "benefits": [
+        "Antioxidant",
+        "Skin conditioning"
+      ]
+    },
+    {
+      "name": "Ethylhexylglycerin",
+      "safety_rating": 2,
+      "concerns": [
+        "Mild irritation potential"
+      ],
+      "benefits": [
+        "Preservative",
+        "Skin conditioning"
+      ]
+    }
+  ],
+  "recommendations": [
+    "Ensure Ceteareth-20 and Petrolatum are sourced from reputable suppliers to minimize contamination risks.",
+    "Monitor for any skin irritation when using products containing Phenoxyethanol and Ethylhexylglycerin, especially on sensitive skin.",
+    "Use as directed and avoid contact with eyes."
+  ],
+  "analysis_timestamp": "2025-08-15T18:34:13.520737"
+}
