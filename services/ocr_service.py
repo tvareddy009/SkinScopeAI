@@ -310,11 +310,28 @@ _SECTION_PATTERNS = [
 def _extract_ingredient_section(text: str) -> str:
     t = text or ""
     
-    # Debug: Find ALL occurrences of "ingredients"
+    # Look for "Ingredients:" followed by a colon specifically - this indicates the actual list
+    colon_matches = list(re.finditer(r"ingredi?ents?\s*:\s*([^.!?]*)", t, flags=re.IGNORECASE))
+    
+    if colon_matches:
+        print(f"Found {len(colon_matches)} ingredient sections with colons:")
+        for i, match in enumerate(colon_matches):
+            content = match.group(1).strip()
+            print(f"  Colon Match {i+1}: '{content[:50]}...'")
+        
+        # Take the LAST match with a colon (actual ingredient list)
+        last_match = colon_matches[-1]
+        found = last_match.group(1).strip()
+        print(f"Using LAST colon match: '{found}'")
+        
+        if len(found) > 3:
+            return found
+    
+    # Fallback: Find ALL occurrences without colon requirement
     all_matches = list(re.finditer(r"ingredi?ents?[:\s]+([^.!?]*)", t, flags=re.IGNORECASE))
     
     if all_matches:
-        print(f"Found {len(all_matches)} ingredient sections:")
+        print(f"Found {len(all_matches)} ingredient sections (fallback):")
         for i, match in enumerate(all_matches):
             content = match.group(1).strip()
             print(f"  Match {i+1}: '{content[:50]}...'")
@@ -322,9 +339,8 @@ def _extract_ingredient_section(text: str) -> str:
         # Take the LAST match
         last_match = all_matches[-1]
         found = last_match.group(1).strip()
-        print(f"Using LAST match: '{found}'")
+        print(f"Using LAST fallback match: '{found}'")
         
-        # Return if we found content
         if len(found) > 3:
             return found
     
