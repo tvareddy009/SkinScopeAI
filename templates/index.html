@@ -694,36 +694,37 @@
       
       // Common skincare ingredient patterns and their clean versions
       const ingredientMap = {
-        'aqua': 'Aqua',
-        'water': 'Water', 
-        'glycerin': 'Glycerin',
-        'glyceriny': 'Glycerin',
-        'mineral oil': 'Mineral Oil',
-        'mineraloil': 'Mineral Oil',
-        'isohexadecane': 'Isohexadecane',
-        'sohexadecane': 'Isohexadecane',
-        'cetyl alcohol': 'Cetyl Alcohol',
-        'cetearyl alcohol': 'Cetearyl Alcohol',
-        'glyceryl stearate': 'Glyceryl Stearate',
-        'peg-40 stearate': 'PEG-40 Stearate',
-        'phenoxyethanol': 'Phenoxyethanol',
-        'tocopheryl acetate': 'Tocopheryl Acetate',
-        'fragrance': 'Fragrance',
-        'parfum': 'Parfum',
-        'carbomer': 'Carbomer',
-        'sodium hydroxide': 'Sodium Hydroxide',
-        'ethylhexylglycerin': 'Ethylhexylglycerin',
-        'potassium sorbate': 'Potassium Sorbate',
-        'ceramide': 'Ceramide',
-        'hyaluronic acid': 'Hyaluronic Acid',
-        'sodium hyaluronate': 'Sodium Hyaluronate',
-        'niacinamide': 'Niacinamide',
-        'retinol': 'Retinol',
-        'salicylic acid': 'Salicylic Acid',
-        'glycolic acid': 'Glycolic Acid',
-        'lactic acid': 'Lactic Acid',
-        'vitamin e': 'Vitamin E',
-        'tocopherol': 'Tocopherol'
+        'aqua': 'Aqua', 'water': 'Water',
+        'glycerin': 'Glycerin', 'glyceriny': 'Glycerin', 'glycerol': 'Glycerin',
+        'mineral oil': 'Mineral Oil', 'mineraloil': 'Mineral Oil', 'paraffin': 'Mineral Oil',
+        'isohexadecane': 'Isohexadecane', 'sohexadecane': 'Isohexadecane',
+        'cetyl alcohol': 'Cetyl Alcohol', 'cetearyl alcohol': 'Cetearyl Alcohol',
+        'glyceryl stearate': 'Glyceryl Stearate', 'glycerol stearate': 'Glyceryl Stearate',
+        'peg': 'PEG-40 Stearate', 'peg-40': 'PEG-40 Stearate', 'stearate': 'Glyceryl Stearate',
+        'phenoxyethanol': 'Phenoxyethanol', 'phenoxy': 'Phenoxyethanol',
+        'tocopheryl acetate': 'Tocopheryl Acetate', 'vitamin e acetate': 'Tocopheryl Acetate',
+        'fragrance': 'Fragrance', 'parfum': 'Parfum', 'perfume': 'Fragrance',
+        'carbomer': 'Carbomer', 'sodium hydroxide': 'Sodium Hydroxide',
+        'ethylhexylglycerin': 'Ethylhexylglycerin', 'potassium sorbate': 'Potassium Sorbate',
+        'ceramide': 'Ceramide NP', 'ceramide np': 'Ceramide NP', 'ceramide ap': 'Ceramide AP',
+        'hyaluronic': 'Hyaluronic Acid', 'sodium hyaluronate': 'Sodium Hyaluronate',
+        'niacinamide': 'Niacinamide', 'retinol': 'Retinol', 'retinal': 'Retinal',
+        'salicylic': 'Salicylic Acid', 'glycolic': 'Glycolic Acid', 'lactic': 'Lactic Acid',
+        'vitamin e': 'Vitamin E', 'tocopherol': 'Tocopherol',
+        'dimethicone': 'Dimethicone', 'cyclopentasiloxane': 'Cyclopentasiloxane',
+        'petrolatum': 'Petrolatum', 'vaseline': 'Petrolatum',
+        'panthenol': 'Panthenol', 'pro-vitamin b5': 'Panthenol',
+        'allantoin': 'Allantoin', 'urea': 'Urea',
+        'shea butter': 'Shea Butter', 'cocoa butter': 'Cocoa Butter',
+        'jojoba oil': 'Jojoba Oil', 'argan oil': 'Argan Oil',
+        'sodium lauryl sulfate': 'Sodium Lauryl Sulfate', 'sls': 'Sodium Lauryl Sulfate',
+        'sodium laureth sulfate': 'Sodium Laureth Sulfate', 'sles': 'Sodium Laureth Sulfate',
+        'disodium edta': 'Disodium EDTA', 'edta': 'Disodium EDTA',
+        'methylparaben': 'Methylparaben', 'propylparaben': 'Propylparaben',
+        'butylparaben': 'Butylparaben', 'ethylparaben': 'Ethylparaben',
+        'ascorbic acid': 'Ascorbic Acid', 'vitamin c': 'Ascorbic Acid',
+        'alpha arbutin': 'Alpha Arbutin', 'arbutin': 'Alpha Arbutin',
+        'kojic acid': 'Kojic Acid', 'azelaic acid': 'Azelaic Acid'
       };
       
       // Remove obvious non-ingredient text
@@ -750,16 +751,44 @@
         return uniqueIngredients.join(', ');
       }
       
-      // Fallback: try to extract any reasonable text segments
-      const segments = cleaned
-        .replace(/[^\w\s,()-]/g, ' ')  // Remove special chars except common ones
-        .replace(/\s+/g, ' ')          // Collapse whitespace
-        .split(/[,;]/)                 // Split by commas/semicolons
-        .map(s => s.trim())
-        .filter(s => s.length > 2 && !s.match(/^\d+$/) && s.match(/[a-z]/)) // Keep meaningful segments
-        .slice(0, 15);                 // Limit to reasonable number
+      // Enhanced fallback: extract more potential ingredients from messy text
+      const allText = messyText.toLowerCase();
       
-      return segments.map(s => s.replace(/\b\w/g, l => l.toUpperCase())).join(', ');
+      // Look for ingredient-like patterns in the messy text
+      const potentialIngredients = [];
+      
+      // Split by various delimiters and clean each part
+      const parts = allText
+        .replace(/[^\w\s,()-]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .split(/[\s,;.]+/)
+        .filter(part => part.length > 2);
+      
+      // Try to match partial words to known ingredients
+      for (const part of parts) {
+        for (const [key, value] of Object.entries(ingredientMap)) {
+          // Check if the messy text contains the ingredient key
+          if (part.includes(key) || key.includes(part)) {
+            potentialIngredients.push(value);
+            break;
+          }
+        }
+      }
+      
+      // If we found some ingredients, return them
+      if (potentialIngredients.length > 0) {
+        const uniqueIngredients = [...new Set(potentialIngredients)];
+        return uniqueIngredients.join(', ');
+      }
+      
+      // Final fallback: return cleaned segments
+      const segments = allText
+        .split(/[\s,;.]+/)
+        .filter(s => s.length >= 3 && s.match(/[a-z]/))
+        .slice(0, 12)
+        .map(s => s.charAt(0).toUpperCase() + s.slice(1));
+      
+      return segments.join(', ');
     }
 
     // Process image file with OCR
