@@ -688,10 +688,16 @@
       cameraModal = new bootstrap.Modal(document.getElementById('cameraModal'));
     });
 
-    // Extract ingredient entities from messy OCR text using NER-like approach
-    function cleanOCRText(messyText) {
-      if (!messyText) return '';
+    // Extract ingredient entities from OCR text - handle both clean and messy text
+    function cleanOCRText(ocrText) {
+      if (!ocrText) return '';
       
+      // First check if this is already a clean ingredient list
+      if (isCleanIngredientList(ocrText)) {
+        return formatCleanIngredientList(ocrText);
+      }
+      
+      // If not clean, proceed with extraction methods
       // Comprehensive ingredient entity database - all known skincare ingredients
       const ingredientEntities = [
         // Base ingredients
@@ -920,6 +926,58 @@
         .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase());
       
       return fallbackWords.join(', ');
+    }
+
+    // Check if the OCR text is already a clean ingredient list
+    function isCleanIngredientList(text) {
+      const cleanText = text.trim();
+      
+      // Signs of a clean ingredient list:
+      // 1. Contains "INGREDIENTS:" or similar
+      // 2. Has comma-separated items with chemical-like names
+      // 3. Multiple items with proper capitalization
+      
+      const hasIngredientLabel = /(?:ingredients?|contains?|composition)[:]\s*/i.test(cleanText);
+      const hasCommas = (cleanText.match(/,/g) || []).length >= 3;
+      const hasChemicalNames = /(?:AQUA|WATER|GLYCERIN|ALCOHOL|ACID|OIL|EXTRACT|OXIDE|ATE\b)/i.test(cleanText);
+      const hasProperCaps = /[A-Z][A-Z\s/,-]+/.test(cleanText);
+      
+      return (hasIngredientLabel || (hasCommas && hasChemicalNames && hasProperCaps));
+    }
+
+    // Format a clean ingredient list
+    function formatCleanIngredientList(text) {
+      // Remove ingredient label if present
+      let cleanText = text.replace(/^.*?(?:ingredients?|contains?|composition)[:;\s]*/i, '');
+      
+      // Split by commas and clean each ingredient
+      const ingredients = cleanText
+        .split(',')
+        .map(ingredient => {
+          return ingredient
+            .trim()
+            .replace(/^[^\w]+|[^\w]+$/g, '') // Remove leading/trailing non-word chars
+            .replace(/\s+/g, ' ') // Normalize spaces
+            .split('/')[0] // Take first part of alternatives like "AQUA/WATER"
+            .trim();
+        })
+        .filter(ingredient => 
+          ingredient && 
+          ingredient.length >= 3 && 
+          ingredient.length <= 50 &&
+          !/^(and|or|the|of|in|on|at|by|for|with|from|to|as|is|are|was|were|be|been|being|have|has|had|do|does|did|will|would|could|should|may|might|must|can|cannot|shall|should|ought)$/i.test(ingredient)
+        )
+        .map(ingredient => {
+          // Proper case formatting for ingredient names
+          return ingredient
+            .toLowerCase()
+            .replace(/\b\w/g, l => l.toUpperCase()) // Capitalize first letter of each word
+            .replace(/\b(PEG|EDTA|SLS|SLES|BHA|BHT|DMSO|DMDM|USA|NF|BP|EP|JP|CI|FD&C|D&C)\b/gi, match => match.toUpperCase())
+            .replace(/\b(Aqua|Eau)\b/g, 'Water'); // Normalize water variants
+        })
+        .slice(0, 30); // Reasonable limit
+      
+      return ingredients.join(', ');
     }
 
     // Process image file with OCR
