@@ -53,26 +53,26 @@ def extract_ingredients_from_image(file_or_dataurl, crop: Optional[Union[str, Di
 
     proc, angle = _preprocess(img_bgr)  # returns binarized image + deskew angle
 
-    # Basic OCR first - more reliable
+    # Fast OCR with optimized settings for performance
     results = _reader.readtext(
         proc,
         detail=True,
-        paragraph=False,  # Start with individual words
-        width_ths=0.7,    
-        text_threshold=0.7,  
-        low_text=0.4,     
-        link_threshold=0.4   
+        paragraph=False,
+        width_ths=0.8,    # Increased for faster processing
+        text_threshold=0.8,  # Higher threshold for speed
+        low_text=0.5,     
+        link_threshold=0.5   
     )
     
-    # If no results, try original image with default settings
+    # Single fallback attempt if no results
     if not results:
         results = _reader.readtext(
             img_bgr,  
             detail=True,
-            paragraph=False,  
-            width_ths=0.7,
-            text_threshold=0.7,
-            low_text=0.4,
+            paragraph=False,
+            width_ths=0.8,
+            text_threshold=0.8,
+            low_text=0.5,
             link_threshold=0.4   
         )
     

@@ -981,6 +981,10 @@
           body: formData
         });
         
+        if (!response.ok) {
+          throw new Error(`Server error: ${response.status} ${response.statusText}`);
+        }
+        
         const result = await response.json();
         
         if (response.ok && result) {

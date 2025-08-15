@@ -156,12 +156,24 @@ def upload_file():
                         }
                     })
                 else:
-                    # Image OCR
-                    result = extract_ingredients_from_image(open(
-                        tmp_path, "rb"),
-                                                            crop=crop,
-                                                            auto_dewarp=True)
-                    return jsonify(result)
+                    # Image OCR with timeout handling
+                    try:
+                        result = extract_ingredients_from_image(open(
+                            tmp_path, "rb"),
+                                                                crop=crop,
+                                                                auto_dewarp=True)
+                        return jsonify(result)
+                    except Exception as e:
+                        logger.error(f"OCR processing failed: {e}")
+                        return jsonify({
+                            "error": "OCR processing failed",
+                            "detail": str(e),
+                            "raw_text": "",
+                            "clean_text": "",
+                            "tokens": [],
+                            "canonical": [],
+                            "avg_conf": 0.0
+                        }), 500
             finally:
                 if os.path.exists(tmp_path):
                     try:
@@ -171,10 +183,22 @@ def upload_file():
 
         # Else try webcam data URL
         if data_url:
-            result = extract_ingredients_from_image(data_url,
-                                                    crop=crop,
-                                                    auto_dewarp=True)
-            return jsonify(result)
+            try:
+                result = extract_ingredients_from_image(data_url,
+                                                        crop=crop,
+                                                        auto_dewarp=True)
+                return jsonify(result)
+            except Exception as e:
+                logger.error(f"OCR processing failed for data URL: {e}")
+                return jsonify({
+                    "error": "OCR processing failed",
+                    "detail": str(e),
+                    "raw_text": "",
+                    "clean_text": "",
+                    "tokens": [],
+                    "canonical": [],
+                    "avg_conf": 0.0
+                }), 500
 
         return jsonify(
             {"error":
