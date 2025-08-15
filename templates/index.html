@@ -699,12 +699,12 @@
       const ingredientPatterns = [
         { match: /watery|aqua/g, name: 'Water' },
         { match: /glyceriny?|glycerin/g, name: 'Glycerin' },
-        { match: /mineraloil|mineral oil/g, name: 'Mineral Oil' },
+        { match: /mineraloil|mineral\s*oil/g, name: 'Mineral Oil' },
         { match: /sohexadecane|isohexadecane|hexadecane/g, name: 'Isohexadecane' },
         { match: /fra\s*rance|fragrance|parfum/g, name: 'Fragrance' },
         { match: /pawmycei|panthenol|panthen/g, name: 'Panthenol' },
         { match: /lieztia|allantoin/g, name: 'Allantoin' },
-        { match: /cetyl|alcohol/g, name: 'Cetyl Alcohol' },
+        { match: /cetyl\s*alcohol|cetyl|alcohol/g, name: 'Cetyl Alcohol' },
         { match: /stearate/g, name: 'Glyceryl Stearate' },
         { match: /phenoxy/g, name: 'Phenoxyethanol' },
         { match: /carbomer/g, name: 'Carbomer' },
@@ -712,7 +712,12 @@
         { match: /dimethicone/g, name: 'Dimethicone' },
         { match: /petrolatum/g, name: 'Petrolatum' },
         { match: /sodium/g, name: 'Sodium Hydroxide' },
-        { match: /edta/g, name: 'Disodium EDTA' }
+        { match: /edta/g, name: 'Disodium EDTA' },
+        { match: /paraben/g, name: 'Paraben' },
+        { match: /urea/g, name: 'Urea' },
+        { match: /glycol/g, name: 'Propylene Glycol' },
+        { match: /peg/g, name: 'PEG' },
+        { match: /ceramide/g, name: 'Ceramide' }
       ];
       
       // Find each ingredient pattern in the text
