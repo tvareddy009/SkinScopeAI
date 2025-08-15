@@ -310,8 +310,8 @@ _SECTION_PATTERNS = [
 def _extract_ingredient_section(text: str) -> str:
     t = text or ""
     
-    # Look for "Ingredients:" followed by a colon specifically - this indicates the actual list
-    colon_matches = list(re.finditer(r"ingredi?ents?\s*:\s*([^.!?]*)", t, flags=re.IGNORECASE))
+    # Look for "Ingredients:" with more flexible matching for OCR errors
+    colon_matches = list(re.finditer(r"ingredi?[el]nts?\s*:\s*([^.!?]*)", t, flags=re.IGNORECASE))
     
     if colon_matches:
         print(f"Found {len(colon_matches)} ingredient sections with colons:")
