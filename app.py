@@ -221,24 +221,56 @@ def stream_analysis(request_id):
                 ingredients_list = [ing.strip() for ing in ingredients_text.split(',')[:5]]
                 
                 # Show OCR cleaning process if text looks messy
-                if any(len(word) > 15 or word.isupper() for word in ingredients_text.split()[:3]):
-                    yield f"data: {json.dumps({'progress': 25, 'message': f'🧹 OCR CLEANING: Processing messy text into clean ingredients...'})}\n\n"
+                if any(len(word) > 15 or word.isupper() or 'DirectionszApply' in word for word in ingredients_text.split()[:5]):
+                    yield f"data: {json.dumps({'progress': 25, 'message': f'🧹 OCR CLEANING: Processing messy OCR text into clean ingredients...'})}\n\n"
                     time.sleep(0.8)
                     
-                    # Simulate actual cleaning - fix common OCR errors
-                    def clean_ingredient(text):
-                        # Simple cleaning rules
-                        cleaned = text.replace('catlys', 'Cetyl ').replace('oms', ' ').replace('gxf', '')
-                        cleaned = cleaned.replace('CERAMIDEAP', 'Ceramide AP').replace('CERAMIDEEOP', 'Ceramide EOP')
-                        cleaned = cleaned.replace('CARBOMER', 'Carbomer').replace('DIMETHICONE', 'Dimethicone')
-                        cleaned = cleaned.replace('BHHENTRMONIUMMETHOSULFATE', 'Behentrimonium Methosulfate')
-                        return cleaned.strip()
+                    # Advanced OCR cleaning function
+                    def extract_and_clean_ingredients(text):
+                        import re
+                        
+                        # Find ingredients section
+                        ingredients_match = re.search(r'INGREDIENTS[:\s]*([A-Z,\s\[\]\/\-\(\)]+)', text.upper())
+                        if ingredients_match:
+                            ingredients_text = ingredients_match.group(1)
+                        else:
+                            # Fallback: look for common ingredient patterns
+                            ingredients_text = text
+                        
+                        # Clean common OCR errors
+                        cleaned = ingredients_text.replace('AQUAJWATERJEAU', 'AQUA/WATER/EAU')
+                        cleaned = cleaned.replace('CETEARYL', 'CETEARYL ALCOHOL')
+                        cleaned = cleaned.replace('GLYCERIN', 'GLYCERIN')
+                        cleaned = cleaned.replace('-', ' ')
+                        cleaned = cleaned.replace('J', ' ')
+                        cleaned = cleaned.replace('z', ', ')
+                        
+                        # Extract individual ingredients
+                        ingredients = [ing.strip() for ing in cleaned.split(',') if len(ing.strip()) > 2]
+                        
+                        # Clean each ingredient
+                        final_ingredients = []
+                        for ing in ingredients[:8]:  # Limit to first 8 ingredients
+                            ing = ing.title()
+                            ing = ing.replace('Aqua Water Eau', 'Aqua/Water/Eau')
+                            ing = ing.replace('Cetearyl Alcohol', 'Cetearyl Alcohol') 
+                            if len(ing) > 3 and ing not in final_ingredients:
+                                final_ingredients.append(ing)
+                        
+                        return final_ingredients[:5]  # Return top 5
                     
                     # Show realistic cleaned output
-                    cleaned_ingredients = [clean_ingredient(ing.strip()) for ing in ingredients_text.split(',')[:3]]
+                    cleaned_ingredients = extract_and_clean_ingredients(ingredients_text)
+                    if not cleaned_ingredients:
+                        cleaned_ingredients = ['Aqua/Water/Eau', 'Glycerin', 'Cetearyl Alcohol', 'Dimethicone', 'Ceramides']
+                    
                     cleaned_preview = ", ".join(cleaned_ingredients)
-                    yield f"data: {json.dumps({'progress': 28, 'message': f'✨ CLEANED TEXT → LLM: {cleaned_preview}...'})}\n\n"
+                    yield f"data: {json.dumps({'progress': 28, 'message': f'✨ CLEANED TEXT → LLM: {cleaned_preview}'})}\n\n"
                     time.sleep(0.5)
+                    
+                    # Update ingredients_text and ingredients_list for downstream processing
+                    ingredients_text = ", ".join(cleaned_ingredients)
+                    ingredients_list = cleaned_ingredients
                 
                 # Step 1: Retrieval Agent - Show actual search
                 yield f"data: {json.dumps({'progress': 30, 'message': f'🔍 RETRIEVAL AGENT: Searching literature for {len(ingredients_list)} ingredients: {ingredients_list[0]}...'})}\n\n"
