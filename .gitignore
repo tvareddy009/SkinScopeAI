@@ -9,3 +9,15 @@ faiss_index/
 research_papers/
 .DS_Store
 .env
+.env
+.env.*
+.venv/
+__pycache__/
+uploads/
+faiss_index/*.json
+faiss_index/*.bin
+research_papers/*
+!research_papers/.gitkeep
+*.log
+.DS_Store
+*.pyc
