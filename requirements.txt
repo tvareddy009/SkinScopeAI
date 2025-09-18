@@ -3,7 +3,7 @@ flask>=3.0.0
 gunicorn>=21.2.0
 python-dotenv>=1.0.1
 prometheus-client>=0.20.0
-
+pymupdf
 # OpenAI SDK
 openai>=1.35.7
 
@@ -30,6 +30,5 @@ jiwer>=3.0.4
 
 # Torch for sentence-transformers / cross-encoder (CPU)
 torch>=2.2.0
-opencv-python
 pytesseract
 werkzeug
