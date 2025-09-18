@@ -1,0 +1,11 @@
+# keep the image slim + faster builds
+.venv
+__pycache__/
+*.pyc
+.git
+.gitignore
+
+# runtime artifacts (we mount them as volumes)
+uploads/*
+faiss_index/*
+research_papers/*

@@ -40,10 +40,8 @@ STOPWORDS = {
     "or", "from", "that", "this", "it", "its", "into", "a", "we", "your", "you"
 }
 
-
 def _tok(text: str):
     return [t for t in re.findall(r"[a-z][a-z\-]+", (text or "").lower()) if t not in STOPWORDS]
-
 
 def load_corpus():
     global CORPUS, DF, N_DOCS
@@ -63,7 +61,6 @@ def load_corpus():
         terms = set(_tok(d.get("content", "")))
         DF.update(terms)
     logger.info(f"[retrieval] loaded {N_DOCS} docs, {len(DF)} terms from {CORPUS_PATH}")
-
 
 def retrieve(query: str, k: int = 6):
     """Very small TF-IDF style scorer over CORPUS (no extra deps)."""
@@ -100,15 +97,12 @@ def retrieve(query: str, k: int = 6):
         })
     return top
 
-
 # load once on startup
 load_corpus()
 # ------------------------------------------
 
-
 def allowed_file(filename: str) -> bool:
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
-
 
 def extract_text_from_image(image_path: str) -> str:
     """Extract text from an image using OpenCV + Tesseract (raw text for UI)."""
@@ -139,7 +133,6 @@ def extract_text_from_image(image_path: str) -> str:
         logger.error(f"OCR extraction failed: {e}")
         return ""
 
-
 def extract_text_from_pdf(pdf_path: str) -> str:
     """Extract text from a PDF file."""
     try:
@@ -157,15 +150,12 @@ def extract_text_from_pdf(pdf_path: str) -> str:
         logger.error(f"PDF extraction failed: {e}")
         return ""
 
-
 # Simple in-memory storage for demo
 analysis_cache = {}
-
 
 @app.route('/')
 def index():
     return render_template('index.html')
-
 
 @app.route('/upload', methods=['POST'])
 def upload_file():
@@ -218,7 +208,6 @@ def upload_file():
     except Exception as e:
         logger.error(f"Upload error: {e}")
         return jsonify({'error': 'Upload failed'}), 500
-
 
 @app.route('/analyze', methods=['POST'])
 def analyze_ingredients():
@@ -278,7 +267,6 @@ def analyze_ingredients():
         logger.error(f"Error in analyze_ingredients: {e}")
         return jsonify({'error': 'Analysis failed'}), 500
 
-
 # --- LLM INCI canonicalization helper ---------------------------------------
 def llm_canonicalize(raw_items: list[str]) -> dict | None:
     """
@@ -330,7 +318,6 @@ def llm_canonicalize(raw_items: list[str]) -> dict | None:
         logger.warning(f"[INCI LLM] canonicalization failed: {_e}")
         return None
 # ---------------------------------------------------------------------------
-
 
 @app.route('/stream/<request_id>')
 def stream_analysis(request_id):
@@ -384,7 +371,6 @@ def stream_analysis(request_id):
             # (Optional) quick clean preview
             if any(len(tok) > 24 or tok.isupper() for tok in ingredients_text.split()[:8]):
                 yield sse({'progress': 25, 'message': '🧹 OCR CLEANING: Normalizing messy OCR text...'})
-                # very light normalization for the preview
                 cleaned_preview = ", ".join([ing.title() for ing in ingredients_list[:5]])
                 yield sse({'progress': 28, 'message': f'✨ CLEANED TEXT → LLM: {cleaned_preview}'})
 
@@ -432,57 +418,56 @@ def stream_analysis(request_id):
                     response_format={"type": "json_object"},
                     temperature=0.1,
                     messages=[
-    {
-        "role": "system",
-        "content": (
-            "You are a dermatology-focused safety analyst. Your job is to produce a STRICT JSON report "
-            "about skincare ingredient safety—grounded in the provided sources if available. Follow ALL rules:\n"
-            "\nOBJECTIVES\n"
-            "1) Assess overall product safety and per-ingredient safety.\n"
-            "2) Cite claims with numeric inline citations [1], [2] that map to `citations_legend`.\n"
-            "3) Make risk trade-offs explicit (who should be cautious and why).\n"
-            "\nGUARDRAILS\n"
-            "- If evidence is weak or missing in SOURCES, say so explicitly and keep claims conservative.\n"
-            "- Prefer consensus findings (guidelines, systematic reviews) over single small studies.\n"
-            "- Never fabricate citations. Only cite items present in the SOURCES list you were given.\n"
-            "- If concentration/vehicle/usage is unknown, state assumptions clearly.\n"
-            "- Include a short non-medical-advice disclaimer in `recommendations`.\n"
-            "\nRISK MODEL (use consistently)\n"
-            "1–2 = Very Low (generally safe, typical cosmetic concentrations)\n"
-            "3–4 = Low (minor irritation possible; routine precautions)\n"
-            "5–6 = Moderate (sensitizers, exfoliants, barrier impact, or higher uncertainty)\n"
-            "7–8 = Elevated (known allergens/irritants or context-dependent risks)\n"
-            "9–10 = High (strong actives, pregnancy/lactation cautions, prescription-adjacent)\n"
-            "\nSPECIAL POPULATIONS\n"
-            "- Flag considerations for: pregnancy/lactation, Fitzpatrick I–II sun-sensitive, eczema/rosacea, acne-prone.\n"
-            "\nOUTPUT\n"
-            "Return ONLY valid JSON matching the requested schema. Do not include any extra text."
-        ),
-    },
-    {
-        "role": "user",
-        "content": (
-            f"{(sources_block + '\\n\\n') if sources_block else ''}"
-            "TASK: Analyze safety for these skincare ingredients (INCI-normalized when available):\n"
-            f"{canonical_text or ingredients_text}\n\n"
-            "REQUIREMENTS:\n"
-            "- Use SOURCES above for facts; add [n] inline next to claims that rely on evidence.\n"
-            "- If a claim is based on general consensus but not in SOURCES, mark it as 'general cosmetic consensus' (no [n]).\n"
-            "- If any ingredient cannot be confidently matched to INCI, add it to `unknowns` and keep safety_rating=6 by default.\n"
-            "- If you detect likely duplicates/aliases, de-duplicate and note mapping.\n"
-            "- If concentrations are present (e.g., 'Benzoyl Peroxide 10%'), incorporate that into risk reasoning.\n"
-            "\nRETURN JSON OBJECT with keys:\n"
-            "- overall_safety: 'SAFE' | 'MODERATE' | 'CAUTION'\n"
-            "- risk_score: integer 1–10 (rounded)\n"
-            "- ingredients_analyzed: array of objects each with:\n"
-            "  { name, safety_rating (1–10), concerns[], benefits[], citations[] }\n"
-            "- recommendations: array of strings (include patch test, sunscreen if photosensitizers, and a short non-medical-advice disclaimer)\n"
-            "- citations_legend: array mapping citation numbers to { title, source_file, chunk_id }\n"
-            "- notes: optional string for assumptions/limitations\n"
-        ),
-    },
-]
-
+                        {
+                            "role": "system",
+                            "content": (
+                                "You are a dermatology-focused safety analyst. Your job is to produce a STRICT JSON report "
+                                "about skincare ingredient safety—grounded in the provided sources if available. Follow ALL rules:\n"
+                                "\nOBJECTIVES\n"
+                                "1) Assess overall product safety and per-ingredient safety.\n"
+                                "2) Cite claims with numeric inline citations [1], [2] that map to `citations_legend`.\n"
+                                "3) Make risk trade-offs explicit (who should be cautious and why).\n"
+                                "\nGUARDRAILS\n"
+                                "- If evidence is weak or missing in SOURCES, say so explicitly and keep claims conservative.\n"
+                                "- Prefer consensus findings (guidelines, systematic reviews) over single small studies.\n"
+                                "- Never fabricate citations. Only cite items present in the SOURCES list you were given.\n"
+                                "- If concentration/vehicle/usage is unknown, state assumptions clearly.\n"
+                                "- Include a short non-medical-advice disclaimer in `recommendations`.\n"
+                                "\nRISK MODEL (use consistently)\n"
+                                "1–2 = Very Low (generally safe, typical cosmetic concentrations)\n"
+                                "3–4 = Low (minor irritation possible; routine precautions)\n"
+                                "5–6 = Moderate (sensitizers, exfoliants, barrier impact, or higher uncertainty)\n"
+                                "7–8 = Elevated (known allergens/irritants or context-dependent risks)\n"
+                                "9–10 = High (strong actives, pregnancy/lactation cautions, prescription-adjacent)\n"
+                                "\nSPECIAL POPULATIONS\n"
+                                "- Flag considerations for: pregnancy/lactation, Fitzpatrick I–II sun-sensitive, eczema/rosacea, acne-prone.\n"
+                                "\nOUTPUT\n"
+                                "Return ONLY valid JSON matching the requested schema. Do not include any extra text."
+                            ),
+                        },
+                        {
+                            "role": "user",
+                            "content": "".join([
+                                (sources_block + "\n\n") if sources_block else "",
+                                "TASK: Analyze safety for these skincare ingredients (INCI-normalized when available):\n",
+                                (canonical_text or ingredients_text), "\n\n",
+                                "REQUIREMENTS:\n",
+                                "- Use SOURCES above for facts; add [n] inline next to claims that rely on evidence.\n",
+                                "- If a claim is based on general consensus but not in SOURCES, mark it as 'general cosmetic consensus' (no [n]).\n",
+                                "- If any ingredient cannot be confidently matched to INCI, add it to `unknowns` and keep safety_rating=6 by default.\n",
+                                "- If you detect likely duplicates/aliases, de-duplicate and note mapping.\n",
+                                "- If concentrations are present (e.g., 'Benzoyl Peroxide 10%'), incorporate that into risk reasoning.\n",
+                                "\nRETURN JSON OBJECT with keys:\n",
+                                "- overall_safety: 'SAFE' | 'MODERATE' | 'CAUTION'\n",
+                                "- risk_score: integer 1–10 (rounded)\n",
+                                "- ingredients_analyzed: array of objects each with:\n",
+                                "  { name, safety_rating (1–10), concerns[], benefits[], citations[] }\n",
+                                "- recommendations: array of strings (include patch test, sunscreen if photosensitizers, and a short non-medical-advice disclaimer)\n",
+                                "- citations_legend: array mapping citation numbers to { title, source_file, chunk_id }\n",
+                                "- notes: optional string for assumptions/limitations\n",
+                            ]),
+                        },
+                    ]
                 )
 
                 yield sse({'progress': 80, 'message': '🤝 Using OpenAI (gpt-4o) for final analysis'})
@@ -492,14 +477,14 @@ def stream_analysis(request_id):
                 analysis_mode = "openai"
                 ai_result['analysis_mode'] = 'openai'
                 ai_result['citations_legend'] = [
-    {
-        'num': r['rank'],
-        'title': r['title'],
-        'source_file': r['source_file'],
-        'chunk_id': r['chunk_id'],
-        'score': r['score'],
-    } for r in refs
-]
+                    {
+                        'num': r['rank'],
+                        'title': r['title'],
+                        'source_file': r['source_file'],
+                        'chunk_id': r['chunk_id'],
+                        'score': r['score'],
+                    } for r in refs
+                ]
                 ai_result['sources_used'] = ai_result['citations_legend']
             except Exception as e:
                 # ensure alarm cleared even on exception
@@ -568,14 +553,14 @@ def stream_analysis(request_id):
                 ai_result['fallback_reason'] = fallback_reason
                 ai_result['analysis_mode'] = 'fallback'
                 ai_result['citations_legend'] = [
-    {
-        'num': r['rank'],
-        'title': r['title'],
-        'source_file': r['source_file'],
-        'chunk_id': r['chunk_id'],
-        'score': r['score'],
-    }for r in refs
-]
+                    {
+                        'num': r['rank'],
+                        'title': r['title'],
+                        'source_file': r['source_file'],
+                        'chunk_id': r['chunk_id'],
+                        'score': r['score'],
+                    } for r in refs
+                ]
                 ai_result['sources_used'] = ai_result['citations_legend']
 
             yield sse({'progress': 95, 'message': '🎯 AGENTIC WORKFLOW COMPLETE: Finalizing results...'})
@@ -591,11 +576,9 @@ def stream_analysis(request_id):
 
     return Response(generate(), mimetype='text/event-stream')
 
-
 @app.route('/health')
 def health_check():
     return jsonify({'status': 'healthy', 'timestamp': datetime.now().isoformat()})
-
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5001, debug=True)
