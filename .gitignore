@@ -8,3 +8,4 @@ uploads/
 faiss_index/
 research_papers/
 .DS_Store
+.env
